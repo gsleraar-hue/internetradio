@@ -7,7 +7,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { background: var(--diep); }
+html { background: var(--diep); scrollbar-width: none; }
 body { margin: 0; color: var(--inkt); font: 400 16px/1.4 Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; }
 button, input, select { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -222,9 +222,7 @@ input::placeholder { color: var(--zacht); }
   main > * { flex: none; }
   .scherm { flex: 1; min-height: 0; }
   .scherm video { height: 100%; aspect-ratio: auto; }
-  #lijst { flex: 1; min-height: 0; overflow-y: auto; padding: 0 calc(var(--rand) - 8px) 20px var(--rand); scrollbar-gutter: stable; }
-  #lijst::-webkit-scrollbar { width: 8px; }
-  #lijst::-webkit-scrollbar-thumb { background: var(--lijn); border-radius: 4px; }
+  #lijst { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--rand) 20px; scrollbar-width: none; }
 }
 /* Tijdens het kijken een compacte speler, zodat het beeld groot wordt */
 @media (min-width: 681px) {
