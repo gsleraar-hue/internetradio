@@ -3,7 +3,7 @@
   color-scheme: dark;
   --kast: #0f2f2b; --diep: #0a2421; --vlak: #1a423c; --lijn: #2a554e;
   --inkt: #f6eeda; --zacht: #a9bfb6; --licht: #ffc861; --druk: #33200a; --naald: #d3261a;
-  --stap: 132px; --rand: 32px;
+  --stap: 140px; --rand: 32px;   /* stap: veelvoud van de streepjes (14px, smal 13px) */
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -186,12 +186,12 @@ input::placeholder { color: var(--zacht); }
   .nu { position: relative; }
   .feiten .toestel .nu { padding-bottom: 90px; }
   .feit { position: absolute; left: var(--rand); right: var(--rand); bottom: 0; height: 82px; padding: 0; border: 0; }
-  .feit { --regels: 3; gap: 12px; font-size: 14px; }
-  .feit .artiest { width: 76px; height: 76px; border-radius: 10px; }
+  .feit { --regels: 3; font-size: 14px; }
+  .feit .artiest { display: none; }   /* geen tweede foto vlak onder de hoes; de tekst krijgt de hele breedte */
 }
 @media (max-width: 760px) { .knoppen { gap: 10px; } .slaap { gap: 8px; min-width: 0; } #slaaptekst { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 @media (max-width: 680px) {
-  :root { --rand: 18px; --stap: 124px; }
+  :root { --rand: 18px; --stap: 130px; }
   .toestel { padding-top: 18px; }
   .nu { gap: 14px; min-height: 84px; }
   #beeld .logo { width: 68px; height: 68px; font-size: 32px; }
@@ -230,7 +230,7 @@ input::placeholder { color: var(--zacht); }
     .toestel { padding-top: 12px; }
     .nu { min-height: 78px; gap: 16px; }
     .feit .artiest { width: 64px; height: 64px; margin: 0; border-radius: 10px; }
-    .feit { --regels: 3; flex-basis: 720px; font-size: 14px; line-height: 1.35; }
+    .feit { --regels: 3; gap: 16px; flex-basis: 720px; font-size: 14px; line-height: 1.35; }
     .feit a { margin-top: 1px; font-size: 13px; }
     #beeld .hoes { width: 64px; height: 64px; border-radius: 10px; }
     #beeld.met-hoes .logo { width: 28px; height: 28px; border-radius: 7px; }

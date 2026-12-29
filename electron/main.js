@@ -23,7 +23,7 @@ function maakVenster() {
   let b = {}; try { b = JSON.parse(fs.readFileSync(bestand(), "utf8")); } catch { /* eerste keer */ }
   const zichtbaar = Number.isFinite(b.x) && screen.getAllDisplays().some(({ workArea: w }) => b.x + 100 > w.x && b.x + 100 < w.x + w.width && b.y >= w.y && b.y + 40 < w.y + w.height);
   venster = new BrowserWindow({
-    width: b.width || 980, height: b.height || 820, ...(zichtbaar ? { x: b.x, y: b.y } : {}),
+    width: b.width || 776, height: b.height || 804, ...(zichtbaar ? { x: b.x, y: b.y } : {}),
     minWidth: 380, minHeight: 480, show: false, title: "Radio", icon: beeld("app"), backgroundColor: "#0f2f2b", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false }
   });
