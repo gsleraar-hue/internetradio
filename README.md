@@ -1,8 +1,13 @@
 # Radio
 
-Internet radio for Windows, styled as an old tuner: drag the dial under the needle and the glass lights up when a station plays.
+Internet radio for Windows and Mac, styled as an old tuner: drag the dial under the needle and the glass lights up when a station plays.
 
-**[Download the latest version](https://github.com/gsleraar-hue/internetradio/releases/latest)** (`Radio-installatie-x.y.z.exe`). The installer is not code-signed, so Windows may ask you to confirm. After that the app updates itself.
+**[Download the latest version](https://github.com/gsleraar-hue/internetradio/releases/latest)**
+
+- **Windows:** `Radio-installatie-x.y.z.exe`. The installer is not code-signed, so Windows may ask you to confirm. After that the app updates itself.
+- **Mac** (Apple silicon and Intel): `Radio-mac-x.y.z.dmg`. Open it and drag Radio to Applications. The app is not registered with Apple, so macOS blocks the first start: open System Settings > Privacy & Security, scroll down and click Open Anyway. New versions are announced in the app; you download them yourself.
+
+Features:
 
 - 21 Dutch stations, ten of them with live video from the studio
 - Popular stations for more than 50 countries: pick a country above the list
@@ -15,7 +20,11 @@ Internet radio for Windows, styled as an old tuner: drag the dial under the need
 
 ## Nederlands
 
-Internetradio voor Windows, vormgegeven als een oude radio. Installeren met het bestand bij [de laatste versie](https://github.com/gsleraar-hue/internetradio/releases/latest); daarna werkt het programma zichzelf bij. De taal kies je met de wereldbol rechts boven de zenderlijst.
+Internetradio voor Windows en Mac, vormgegeven als een oude radio. Installeren met het bestand bij [de laatste versie](https://github.com/gsleraar-hue/internetradio/releases/latest).
+
+- **Windows:** het `.exe`-bestand. Daarna werkt het programma zichzelf bij.
+- **Mac** (Apple-processor en Intel): het `.dmg`-bestand. Sleep Radio naar Apps. macOS houdt de eerste start tegen, omdat het programma niet bij Apple is aangemeld: ga naar Systeeminstellingen > Privacy en beveiliging, scrol omlaag en klik op Open toch. Een nieuwe versie meldt het programma, maar je haalt hem zelf op.
+ De taal kies je met de wereldbol rechts boven de zenderlijst.
 
 ### Zelf aanpassen
 
@@ -42,6 +51,7 @@ Browserversie: `node server.js` en dan http://localhost:8820, of dubbelklik op `
 
 1. Verhoog `version` in `package.json` en draai `npm run bouw`.
 2. Maak op GitHub een release met tag `v<versie>` en voeg uit `installatie/` toe: het `.exe`-bestand, het `.exe.blockmap`-bestand en `latest.yml`. Zonder `latest.yml` vindt het programma de nieuwe versie niet.
+3. De Mac-versie bouwt GitHub zelf (`.github/workflows/mac.yml`) en zet hem na ongeveer tien minuten bij de release.
 
 ## Credits
 

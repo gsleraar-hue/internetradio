@@ -1,7 +1,7 @@
 {
   "name": "radio",
   "productName": "Radio",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Internetradio",
   "author": "gsleraar-hue",
   "private": true,
@@ -9,7 +9,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node test-zenders.js",
-    "bouw": "electron-builder --win nsis"
+    "bouw": "electron-builder --win nsis --publish never",
+    "bouw-mac": "electron-builder --mac dmg --universal --publish never",
+    "proef": "node test-app.mjs"
   },
   "build": {
     "appId": "nl.janwolter.radio",
@@ -24,6 +26,13 @@
     },
     "win": {
       "icon": "bouw/icoon.png"
+    },
+    "mac": {
+      "icon": "bouw/icoon.png",
+      "category": "public.app-category.music",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Radio-mac-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,

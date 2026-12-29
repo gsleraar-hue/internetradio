@@ -3,7 +3,7 @@ const fs = require("fs"), path = require("path"), { pathToFileURL } = require("u
 const { autoUpdater } = require("electron-updater");
 const { volgTitels, npoBeeld } = require("../server.js");
 
-const APP = path.join(__dirname, "..", "app"), START = "radio://app/index.html";
+const APP = path.join(__dirname, "..", "app"), START = "radio://app/index.html", MAC = process.platform === "darwin";
 const beeld = (n) => nativeImage.createFromPath(path.join(__dirname, "iconen", n + ".png"));
 if (process.env.RADIO_TESTMAP) app.setPath("userData", process.env.RADIO_TESTMAP);
 app.setAppUserModelId("nl.janwolter.radio");
@@ -41,6 +41,7 @@ function maakVenster() {
     // Speelt er iets, dan gaat de radio door in het systeemvak; anders sluit het programma.
     if (!afsluiten && nu.speelt) {
       e.preventDefault(); venster.hide();
+      if (process.platform !== "win32") return;   // alleen Windows kent een ballon bij de klok
       const gemeld = path.join(app.getPath("userData"), "gemeld");
       if (!fs.existsSync(gemeld)) {
         fs.writeFileSync(gemeld, "");
@@ -54,7 +55,7 @@ function maakVenster() {
 }
 
 function tekenKnoppen() {
-  if (!venster) return;
+  if (!venster || process.platform !== "win32") return;
   venster.setThumbarButtons([
     { tooltip: tekst.vorige, icon: beeld("vorige"), click: () => doe("vorige") },
     { tooltip: nu.speelt ? tekst.stoppen : tekst.afspelen, icon: beeld(nu.speelt ? "stop" : "speel"), click: () => doe("wissel") },
@@ -77,12 +78,19 @@ function tekenVak() {
 }
 
 // Nieuwe versies: op GitHub kijken, op de achtergrond ophalen, installeren bij afsluiten of via de knop.
-function installeer() { if (!nieuw) return; afsluiten = true; autoUpdater.quitAndInstall(true, true); }
+// Op de Mac kan een programma zonder Apple-handtekening zichzelf niet vervangen: daar opent de knop de downloadpagina.
+const UITGAVEN = "gsleraar-hue/internetradio/releases/latest";
+function installeer() { if (!nieuw) return; if (MAC) return void shell.openExternal("https://github.com/" + UITGAVEN); afsluiten = true; autoUpdater.quitAndInstall(true, true); }
 function zoekUpdates() {
   if (!app.isPackaged) return;
-  const kijk = () => autoUpdater.checkForUpdates().catch(() => { /* geen internet: later opnieuw */ });
-  autoUpdater.on("error", () => {});
-  autoUpdater.on("update-downloaded", (i) => { nieuw = i.version; tekenVak(); if (venster) venster.webContents.send("update", nieuw); });
+  const meld = (versie) => { nieuw = versie; tekenVak(); if (venster) venster.webContents.send("update", nieuw); };
+  const kijk = MAC ? async () => {
+    try {
+      const v = (await (await net.fetch("https://api.github.com/repos/" + UITGAVEN)).json()).tag_name.slice(1);
+      if (v.localeCompare(app.getVersion(), "en", { numeric: true }) > 0) meld(v);
+    } catch { /* geen internet: later opnieuw */ }
+  } : () => autoUpdater.checkForUpdates().catch(() => { /* geen internet: later opnieuw */ });
+  if (!MAC) { autoUpdater.on("error", () => {}); autoUpdater.on("update-downloaded", (i) => meld(i.version)); }
   setTimeout(kijk, 5000); setInterval(kijk, 6 * 3600 * 1000);
 }
 
@@ -90,9 +98,10 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", toon);
   app.on("before-quit", () => { afsluiten = true; if (stopTitels) stopTitels(); });
+  app.on("activate", toon);
   app.on("window-all-closed", () => app.quit());
   app.whenReady().then(() => {
-    Menu.setApplicationMenu(null);
+    Menu.setApplicationMenu(MAC ? Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" }]) : null);   // op de Mac horen Cmd+Q en Cmd+V in een menu
     protocol.handle("radio", (vraag) => {
       const f = path.join(APP, decodeURIComponent(new URL(vraag.url).pathname));
       if (!f.startsWith(APP + path.sep)) return new Response("", { status: 404 });
@@ -105,7 +114,7 @@ else {
     ipcMain.on("installeer", installeer);
     ipcMain.handle("npobeeld", (e, site) => npoBeeld(String(site)));
     ipcMain.on("stand", (e, s) => { nu = { speelt: !!s.speelt, zender: String(s.zender || ""), titel: String(s.titel || "") }; for (const k in tekst) if (s.tekst && s.tekst[k]) tekst[k] = String(s.tekst[k]); tekenVak(); tekenKnoppen(); });
-    vak = new Tray(beeld("vak")); vak.on("click", toon); tekenVak();
+    vak = new Tray(MAC ? beeld("vak").resize({ height: 18 }) : beeld("vak")); vak.on("click", toon); tekenVak();
     maakVenster(); zoekUpdates();
   });
 }
