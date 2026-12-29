@@ -1,0 +1,105 @@
+const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, net, protocol, screen, shell } = require("electron");
+const fs = require("fs"), path = require("path"), { pathToFileURL } = require("url");
+const { autoUpdater } = require("electron-updater");
+const { volgTitels, npoBeeld } = require("../server.js");
+
+const APP = path.join(__dirname, "..", "app"), START = "radio://app/index.html";
+const beeld = (n) => nativeImage.createFromPath(path.join(__dirname, "iconen", n + ".png"));
+if (process.env.RADIO_TESTMAP) app.setPath("userData", process.env.RADIO_TESTMAP);
+app.setAppUserModelId("nl.janwolter.radio");
+// Eigen adres in plaats van een poort: botst nooit met iets anders op de computer.
+protocol.registerSchemesAsPrivileged([{ scheme: "radio", privileges: { standard: true, supportFetchAPI: true, corsEnabled: true } }]);
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+
+let venster, vak, afsluiten = false, stopTitels = null, nu = { speelt: false, zender: "", titel: "" }, nieuw = null;
+// Teksten komen uit de app, in de gekozen taal; dit zijn alleen de beginwaarden.
+let tekst = { afspelen: "Play", stoppen: "Stop", vorige: "Previous station", volgende: "Next station", openen: "Open window", afsluiten: "Quit", speeltDoor: "Radio", speeltDoorUitleg: "", bijwerken: "Update to {v}" };
+const bestand = () => path.join(app.getPath("userData"), "venster.json");
+const doe = (wat) => venster && venster.webContents.send("bediening", wat);
+function toon() { if (!venster) return; if (venster.isMinimized()) venster.restore(); venster.show(); venster.focus(); }
+
+function maakVenster() {
+  let b = {}; try { b = JSON.parse(fs.readFileSync(bestand(), "utf8")); } catch { /* eerste keer */ }
+  const zichtbaar = Number.isFinite(b.x) && screen.getAllDisplays().some(({ workArea: w }) => b.x + 100 > w.x && b.x + 100 < w.x + w.width && b.y >= w.y && b.y + 40 < w.y + w.height);
+  venster = new BrowserWindow({
+    width: b.width || 980, height: b.height || 820, ...(zichtbaar ? { x: b.x, y: b.y } : {}),
+    minWidth: 380, minHeight: 480, show: false, title: "Radio", icon: beeld("app"), backgroundColor: "#0f2f2b", autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false }
+  });
+  venster.once("ready-to-show", () => venster.show());
+  venster.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  venster.webContents.on("will-navigate", (e, url) => { if (url !== START) e.preventDefault(); });
+  venster.webContents.session.setPermissionRequestHandler((w, soort, klaar) => klaar(soort === "fullscreen"));
+  venster.on("close", (e) => {
+    fs.writeFileSync(bestand(), JSON.stringify(venster.getNormalBounds()));
+    // Speelt er iets, dan gaat de radio door in het systeemvak; anders sluit het programma.
+    if (!afsluiten && nu.speelt) {
+      e.preventDefault(); venster.hide();
+      const gemeld = path.join(app.getPath("userData"), "gemeld");
+      if (!fs.existsSync(gemeld)) {
+        fs.writeFileSync(gemeld, "");
+        vak.displayBalloon({ iconType: "custom", icon: beeld("app"), title: tekst.speeltDoor, content: tekst.speeltDoorUitleg });
+      }
+    }
+  });
+  venster.on("closed", () => { venster = null; });
+  venster.on("show", tekenKnoppen);
+  venster.loadURL(START);
+}
+
+function tekenKnoppen() {
+  if (!venster) return;
+  venster.setThumbarButtons([
+    { tooltip: tekst.vorige, icon: beeld("vorige"), click: () => doe("vorige") },
+    { tooltip: nu.speelt ? tekst.stoppen : tekst.afspelen, icon: beeld(nu.speelt ? "stop" : "speel"), click: () => doe("wissel") },
+    { tooltip: tekst.volgende, icon: beeld("volgende"), click: () => doe("volgende") }
+  ]);
+}
+function tekenVak() {
+  vak.setToolTip((nu.speelt ? [nu.zender, nu.titel].filter(Boolean).join("\n") : "Radio").slice(0, 120));
+  vak.setContextMenu(Menu.buildFromTemplate([
+    { label: (nu.zender || "Radio").replace(/&/g, "&&"), enabled: false },
+    { type: "separator" },
+    { label: nu.speelt ? tekst.stoppen : tekst.afspelen, click: () => doe("wissel") },
+    { label: tekst.vorige, click: () => doe("vorige") },
+    { label: tekst.volgende, click: () => doe("volgende") },
+    { type: "separator" },
+    ...(nieuw ? [{ label: tekst.bijwerken.replace("{v}", nieuw), click: installeer }] : []),
+    { label: tekst.openen, click: toon },
+    { label: tekst.afsluiten, click: () => { afsluiten = true; app.quit(); } }
+  ]));
+}
+
+// Nieuwe versies: op GitHub kijken, op de achtergrond ophalen, installeren bij afsluiten of via de knop.
+function installeer() { if (!nieuw) return; afsluiten = true; autoUpdater.quitAndInstall(true, true); }
+function zoekUpdates() {
+  if (!app.isPackaged) return;
+  const kijk = () => autoUpdater.checkForUpdates().catch(() => { /* geen internet: later opnieuw */ });
+  autoUpdater.on("error", () => {});
+  autoUpdater.on("update-downloaded", (i) => { nieuw = i.version; tekenVak(); if (venster) venster.webContents.send("update", nieuw); });
+  setTimeout(kijk, 5000); setInterval(kijk, 6 * 3600 * 1000);
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on("second-instance", toon);
+  app.on("before-quit", () => { afsluiten = true; if (stopTitels) stopTitels(); });
+  app.on("window-all-closed", () => app.quit());
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    protocol.handle("radio", (vraag) => {
+      const f = path.join(APP, decodeURIComponent(new URL(vraag.url).pathname));
+      if (!f.startsWith(APP + path.sep)) return new Response("", { status: 404 });
+      return net.fetch(pathToFileURL(f).href).catch(() => new Response("", { status: 404 }));
+    });
+    ipcMain.on("titels", (e, id, url) => {
+      if (stopTitels) stopTitels();
+      stopTitels = url ? volgTitels(String(url), (t) => { if (venster) venster.webContents.send("titel", id, t); }, () => {}) : null;
+    });
+    ipcMain.on("installeer", installeer);
+    ipcMain.handle("npobeeld", (e, site) => npoBeeld(String(site)));
+    ipcMain.on("stand", (e, s) => { nu = { speelt: !!s.speelt, zender: String(s.zender || ""), titel: String(s.titel || "") }; for (const k in tekst) if (s.tekst && s.tekst[k]) tekst[k] = String(s.tekst[k]); tekenVak(); tekenKnoppen(); });
+    vak = new Tray(beeld("vak")); vak.on("click", toon); tekenVak();
+    maakVenster(); zoekUpdates();
+  });
+}

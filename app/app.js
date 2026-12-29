@@ -1,0 +1,416 @@
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const audio = $("audio"), band = $("band"), lijst = $("lijst");
+  const STER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.5 9.700l5.900-.8z"/></svg>';
+  const lees = (k, anders) => { try { const v = JSON.parse(localStorage.getItem("radio." + k)); return v === null ? anders : v; } catch { return anders; } };
+  const bewaar = (k, v) => { try { localStorage.setItem("radio." + k, JSON.stringify(v)); } catch { /* opslag dicht: dan alleen deze sessie */ } };
+  const el = (tag, klas, tekst) => { const e = document.createElement(tag); if (klas) e.className = klas; if (tekst != null) e.textContent = tekst; return e; };
+
+  /* ---------- Taal ---------- */
+  const TALEN = window.TALEN;
+  let taal = lees("taal", null);
+  if (!TALEN[taal]) taal = (navigator.languages || []).map((l) => l.slice(0, 2)).find((l) => TALEN[l]) || "en";
+  const t = (k, v) => (TALEN[taal][k] ?? TALEN.en[k] ?? k).replace(/\{(\w+)\}/g, (m, n) => v?.[n] ?? m);
+  const naamLand = (c) => { try { return c ? new Intl.DisplayNames([taal], { type: "region" }).of(c) : ""; } catch { return ""; } };
+  const soort = (z) => (z.tags !== undefined ? [naamLand(z.land), z.tags].filter(Boolean).join(", ") : TALEN[taal].soorten[z.soort] || z.soort) || "Radio";
+
+  window.ZENDERS.forEach((z) => { if (window.BEELD[z.id]) z.beeld = window.BEELD[z.id]; });
+  const bijgewerkt = (z) => (z && window.ZENDERS.find((v) => v.id === z.id)) || z;   // bewaarde zenders krijgen het actuele adres
+  let favorieten = lees("favorieten", []).map(bijgewerkt);
+  let gehoord = lees("gehoord", []);
+  let zender = bijgewerkt(lees("laatste", null));
+  let reeks = window.ZENDERS;      // de zenders op de afstemschaal
+  let tab = favorieten.length ? "fav" : "nl";
+  let wilSpelen = false, poging = 0, kijkt = false, hls = null, beurt = 0, herstel = 0, wacht = 0, titels = null, melding = "";
+
+  /* ---------- Afspelen ---------- */
+  let standNu = "klaar";
+  function stand(sleutel, aan) { standNu = sleutel; $("stand").textContent = t(sleutel); $("stand").classList.toggle("aan", !!aan); }
+
+  function speel(z, nieuweReeks) {
+    if (nieuweReeks) reeks = nieuweReeks;
+    const anders = !zender || zender.id !== z.id;
+    zender = z; bewaar("laatste", z);
+    poging = 0; melding = "";
+    if (anders) $("titel").textContent = "";
+    start();
+    tekenSpeler(); tekenBand(); markeer();
+  }
+
+  function start() {
+    clearTimeout(herstel);
+    wilSpelen = true;
+    stand(poging ? "opnieuw" : "verbinden");
+    sluitBeeld();
+    if (kijkt && zender.beeld) startBeeld();
+    else { audio.src = zender.url; gaSpelen(); }
+    tekenBeeld();
+    bewaak();
+    volgTitels();
+    tekenKnop();
+  }
+
+  function gaSpelen() {
+    audio.play().catch((e) => {
+      if (e.name === "NotAllowedError") { stop(); stand("drukAf"); }
+      // andere fouten komen binnen via het error-event
+    });
+  }
+
+  /* ---------- Beeld uit de studio ---------- */
+  function sluitBeeld() { beurt++; if (hls) { hls.destroy(); hls = null; } }
+  async function startBeeld() {
+    const ik = beurt;
+    audio.removeAttribute("src"); audio.load();   // het geluid komt nu uit de videostream, dus gelijk met het beeld
+    let url = zender.beeld;
+    if (url.startsWith("npo:")) {
+      const site = url.slice(4);
+      try { url = window.radioApp ? await window.radioApp.npoBeeld(site) : (await (await fetch("/api/beeld?site=" + site)).json()).url; } catch { url = null; }
+      if (ik !== beurt) return;
+    }
+    if (!url) return zonderBeeld();
+    const h = hls = new Hls({ capLevelToPlayerSize: true, backBufferLength: 30 });
+    let hersteld = false;
+    h.on(Hls.Events.ERROR, (e, d) => {
+      if (!d.fatal || h !== hls) return;
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !hersteld) { hersteld = true; h.recoverMediaError(); }
+      else if (poging < 1) opnieuw();
+      else zonderBeeld();
+    });
+    h.on(Hls.Events.MANIFEST_PARSED, () => { if (h === hls) gaSpelen(); });
+    h.loadSource(url); h.attachMedia(audio);
+  }
+  function zonderBeeld() {
+    kijkt = false; poging = 0; start();
+    melding = "geenBeeld";
+  }
+  function wisselBeeld() {
+    kijkt = !kijkt; bewaar("kijkt", kijkt); poging = 0;
+    if (!kijkt && document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+    if (wilSpelen || kijkt) start(); else tekenBeeld();
+  }
+  function tekenBeeld() {
+    const kan = !!(zender && zender.beeld), op = kan && kijkt && wilSpelen;
+    $("kijk").hidden = !kan; $("kijk").setAttribute("aria-pressed", op);
+    $("kijk").lastElementChild.textContent = t(op ? "alleenGeluid" : "kijken");
+    document.body.classList.toggle("kijkt", op);
+    document.body.classList.toggle("mini", !!document.pictureInPictureElement);
+  }
+  $("kijk").onclick = wisselBeeld;
+  $("mini").onclick = () => audio.requestPictureInPicture().catch(() => {});
+  $("vol").onclick = audio.ondblclick = () => (document.fullscreenElement ? document.exitFullscreen() : audio.requestFullscreen()).catch(() => {});
+  audio.addEventListener("enterpictureinpicture", tekenBeeld);
+  audio.addEventListener("leavepictureinpicture", () => setTimeout(tekenBeeld));
+
+  function stop() {
+    sluitBeeld();
+    wilSpelen = false;
+    clearTimeout(herstel); clearTimeout(wacht);
+    audio.pause(); audio.removeAttribute("src"); audio.load();   // live radio: verbinding echt sluiten
+    if (titels) { titels.close(); titels = null; }
+    $("titel").textContent = "";
+    stand("gestopt"); tekenKnop(); tekenBeeld(); zetMedia("");
+  }
+
+  // Blijft het te lang stil, dan opnieuw verbinden.
+  function bewaak() { clearTimeout(wacht); wacht = setTimeout(opnieuw, 15000); }
+  function opnieuw() {
+    if (!wilSpelen) return;
+    clearTimeout(wacht); clearTimeout(herstel);
+    if (++poging > 5) { stop(); stand("nietOntvangen"); return; }
+    stand("opnieuw");
+    herstel = setTimeout(start, Math.min(1000 * poging, 5000));
+  }
+  audio.addEventListener("playing", () => { clearTimeout(wacht); poging = 0; stand(melding || "live", true); });
+  audio.addEventListener("waiting", () => { if (wilSpelen) { stand("laden"); bewaak(); } });
+  audio.addEventListener("error", () => { if (wilSpelen && !hls && audio.getAttribute("src")) opnieuw(); });
+  audio.addEventListener("ended", opnieuw);
+  // Koptelefoon eruit of een ander programma pauzeert: netjes stoppen.
+  audio.addEventListener("pause", () => { if (wilSpelen && !audio.error && !audio.ended && audio.readyState > 2) stop(); });
+  window.addEventListener("online", () => { if (wilSpelen && audio.paused) { poging = 0; start(); } });
+
+  function volgTitels() {
+    if (titels) titels.close();
+    const van = zender;
+    if (window.radioApp) {   // in het Windows-programma
+      const deze = titels = { close: window.radioApp.stopTitels };
+      window.radioApp.volgTitels(van.url, (ruw) => { if (titels === deze) toonTitel(ruw, van); });
+      return;
+    }
+    const es = titels = new EventSource("/api/nu?url=" + encodeURIComponent(van.url));
+    es.onmessage = (e) => { if (titels === es) toonTitel(JSON.parse(e.data).titel, van); };
+    es.addEventListener("einde", () => es.close());
+  }
+
+  function toonTitel(ruw, z) {
+    let nummer = (ruw || "").replace(/\s+/g, " ").trim();
+    // "NPO Radio 1 - Programma - EO" → zendernaam vooraan is dubbelop
+    if (nummer.toLowerCase().startsWith(z.naam.toLowerCase() + " - ")) nummer = nummer.slice(z.naam.length + 3);
+    if (nummer.toLowerCase() === z.naam.toLowerCase() || !/\p{L}{2}/u.test(nummer) || /^commercial[-_ ]?(in|uit|out|break)?$/i.test(nummer)) nummer = "";
+    $("titel").textContent = nummer;
+    zetMedia(nummer);
+    if (!nummer || (gehoord[0] && gehoord[0].t === nummer && gehoord[0].z === z.naam)) return;
+    gehoord.unshift({ t: nummer, z: z.naam, om: Date.now() });
+    gehoord = gehoord.slice(0, 200); bewaar("gehoord", gehoord);
+    if (tab === "gehoord") tekenLijst();
+  }
+
+  function zetMedia(nummer) {
+    document.title = !zender || !wilSpelen ? "Radio" : (nummer ? nummer + " | " : "") + zender.naam;
+    if (window.radioApp && zender) window.radioApp.stand({ speelt: wilSpelen, zender: zender.naam, titel: nummer, tekst: Object.fromEntries(["afspelen", "stoppen", "vorige", "volgende", "openen", "afsluiten", "speeltDoor", "speeltDoorUitleg", "bijwerken"].map((k) => [k, t(k)])) });
+    if (!("mediaSession" in navigator) || !zender) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: nummer || zender.naam, artist: nummer ? zender.naam : soort(zender) });
+    navigator.mediaSession.playbackState = wilSpelen ? "playing" : "none";
+  }
+  function stap(n) {
+    if (!reeks.length) return;
+    const i = zender ? reeks.findIndex((z) => z.id === zender.id) : -1;
+    speel(reeks[i < 0 ? 0 : (i + n + reeks.length) % reeks.length]);
+  }
+  const wissel = () => (wilSpelen ? stop() : zender ? speel(zender) : stap(1));
+  if ("mediaSession" in navigator) {
+    const m = navigator.mediaSession;
+    m.setActionHandler("play", () => zender && speel(zender)); m.setActionHandler("pause", stop); m.setActionHandler("stop", stop);
+    m.setActionHandler("previoustrack", () => stap(-1)); m.setActionHandler("nexttrack", () => stap(1));
+  }
+
+  if (window.radioApp) window.radioApp.opBediening((w) => (w === "wissel" ? wissel() : stap(w === "vorige" ? -1 : 1)));
+
+  /* ---------- Speler tekenen ---------- */
+  function tekenKnop() { document.body.classList.toggle("aan", wilSpelen); $("speel").classList.toggle("aan", wilSpelen); $("speel").setAttribute("aria-label", t(wilSpelen ? "stoppen" : "afspelen")); }
+  function tekenSpeler() {
+    if (!zender) return;
+    tekenBeeld();
+    if ($("naam").textContent !== zender.naam || !$("beeld").firstChild) $("beeld").replaceChildren(maakLogo(zender));
+    $("naam").textContent = zender.naam;
+    const s = $("ster"), f = isFav(zender);
+    s.hidden = false; s.setAttribute("aria-pressed", f);
+    s.setAttribute("aria-label", t(f ? "favUit" : "favAan", { z: zender.naam }));
+    zetMedia($("titel").textContent);
+  }
+
+  let bandReeks = null;
+  function tekenBand() {
+    const nieuw = bandReeks !== reeks;
+    if (nieuw) {
+      bandReeks = reeks;
+      band.replaceChildren(el("i"), ...reeks.map((z) => { const b = el("button"); b.append(el("span", "", z.naam)); b.onclick = () => { if (!gesleept) speel(z); }; return b; }), el("i"));
+    }
+    knoppen().forEach((b, i) => {
+      const op = !!zender && reeks[i].id === zender.id;
+      b.classList.toggle("op", op);
+      if (op) naarKnop(b, !nieuw);
+    });
+  }
+  function knoppen() { return [...band.querySelectorAll("button")]; }
+  const rustig = matchMedia("(prefers-reduced-motion: reduce)");
+  function naarKnop(b, vloeiend) {
+    band.scrollTo({ left: b.offsetLeft - band.clientWidth / 2, behavior: vloeiend && !rustig.matches ? "smooth" : "auto" });
+  }
+  function dichtst() {
+    const m = band.scrollLeft + band.clientWidth / 2;
+    return knoppen().reduce((a, b) => (Math.abs(b.offsetLeft - m) < Math.abs(a.offsetLeft - m) ? b : a), band.querySelector("button"));
+  }
+  // Afstemmen: slepen (muis), vegen (scherm) of scrollen; na loslaten springt de naald naar de dichtste zender.
+  function licht() { const d = dichtst(); knoppen().forEach((b) => b.classList.toggle("op", b === d)); }
+  let sleep = null, gesleept = false, eigen = false, rust = 0;
+  function afstemmen() {
+    eigen = false;
+    const b = dichtst(); if (!b) return;
+    const z = reeks[knoppen().indexOf(b)];
+    if (zender && z.id === zender.id) naarKnop(b, true); else speel(z);
+  }
+  function plan() { clearTimeout(rust); rust = setTimeout(() => { if (!sleep && eigen) afstemmen(); }, 350); }
+  band.addEventListener("pointerdown", (e) => {
+    gesleept = false;
+    if (e.pointerType === "mouse" && e.button === 0) sleep = { x: e.clientX, l: band.scrollLeft };
+  });
+  band.addEventListener("touchmove", () => { eigen = true; }, { passive: true });
+  window.addEventListener("pointermove", (e) => {
+    if (!sleep) return;
+    if (e.pointerType === "mouse" && !(e.buttons & 1)) return los();   // knop buiten het venster losgelaten
+    const d = e.clientX - sleep.x;
+    if (Math.abs(d) > 5) { gesleept = eigen = true; band.classList.add("sleept"); }
+    if (gesleept) { band.scrollTo({ left: sleep.l - d, behavior: "auto" }); licht(); }
+  });
+  const los = () => { if (!sleep) return; sleep = null; band.classList.remove("sleept"); if (gesleept) { clearTimeout(rust); afstemmen(); } };
+  window.addEventListener("pointerup", los); window.addEventListener("pointercancel", los);
+  band.addEventListener("wheel", (e) => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { eigen = true; plan(); } }, { passive: true });
+  band.addEventListener("scroll", () => { if (eigen) { licht(); if (!sleep) plan(); } }, { passive: true });
+  window.addEventListener("resize", () => { const b = band.querySelector(".op"); if (b) naarKnop(b, false); });
+
+  /* ---------- Favorieten ---------- */
+  const isFav = (z) => favorieten.some((f) => f.id === z.id);
+  function wisselFav(z) {
+    const favReeks = reeks === favorieten;
+    favorieten = isFav(z) ? favorieten.filter((f) => f.id !== z.id) : [...favorieten, z];
+    bewaar("favorieten", favorieten);
+    if (favReeks) { reeks = favorieten.length ? favorieten : window.ZENDERS; tekenBand(); }
+    tekenSpeler();
+  }
+
+  /* ---------- Lijsten ---------- */
+  function maakLogo(z) {
+    const logo = el("span", "logo", (z.naam.match(/[\p{L}\d]/u) || ["?"])[0].toUpperCase()); logo.setAttribute("aria-hidden", "true");
+    if (z.logo) {
+      const img = new Image(); img.alt = "";
+      img.onload = () => { if (img.naturalWidth > 1) { logo.replaceChildren(img); logo.classList.add("beeld"); } };
+      img.src = z.logo;
+    }
+    return logo;
+  }
+  function rij(z, bron) {
+    const r = el("div", "rij"); r.dataset.id = z.id;
+    const k = el("button", "kies"); k.onclick = () => speel(z, bron());
+    const logo = maakLogo(z);
+    const tekst = el("span", "r-tekst"); tekst.append(el("span", "r-naam", z.naam), el("span", "r-soort", z.beeld ? t("metBeeld", { s: soort(z) }) : soort(z)));
+    k.append(logo, tekst);
+    const s = el("button", "ster"); s.innerHTML = STER;
+    const zet = () => { const f = isFav(z); s.setAttribute("aria-pressed", f); s.setAttribute("aria-label", t(f ? "favUit" : "favAan", { z: z.naam })); };
+    s.onclick = () => { wisselFav(z); if (tab === "fav") tekenLijst(); else zet(); };
+    zet(); r.append(k, s);
+    return r;
+  }
+  function markeer() { lijst.querySelectorAll(".rij[data-id]").forEach((r) => r.classList.toggle("op", !!zender && r.dataset.id === zender.id)); }
+  function toonZenders(zenders) {
+    const d = el("div", "zenders"); d.append(...zenders.map((z) => rij(z, () => zenders)));
+    lijst.replaceChildren(d); markeer();
+  }
+  const leeg = (sleutel) => lijst.replaceChildren(el("p", "leeg", t(sleutel)));
+
+  function tekenLijst() {
+    document.querySelectorAll("[data-tab]").forEach((b) => { const a = b.dataset.tab === tab; b.setAttribute("aria-selected", a); b.tabIndex = a ? 0 : -1; });
+    $("zoekform").hidden = tab !== "zoek";
+    if (tab === "nl") toonZenders(window.ZENDERS);
+    else if (tab === "fav") favorieten.length ? toonZenders(favorieten) : leeg("leegFav");
+    else if (tab === "gehoord") tekenGehoord();
+    else if (gevonden) tekenGevonden(); else zoek();
+  }
+
+  function tekenGehoord() {
+    if (!gehoord.length) return leeg("leegGehoord");
+    const nu = new Date().toDateString();
+    const rijen = gehoord.map((g) => {
+      const r = el("div", "rij"), d = new Date(g.om);
+      const n = el("div", "nummer"); n.append(el("span", "", g.t), el("span", "r-soort", g.z));
+      const a = el("a", "", t("spotify")); a.href = "https://open.spotify.com/search/" + encodeURIComponent(g.t.replace(/ - /g, " ")); a.target = "_blank"; a.rel = "noopener";
+      r.append(el("span", "tijd", d.toDateString() === nu ? d.toLocaleTimeString(taal, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(taal, { day: "numeric", month: "short" })), n, a);
+      return r;
+    });
+    const wis = el("button", "meer", t("wissen")); wis.onclick = () => { gehoord = []; bewaar("gehoord", gehoord); tekenLijst(); };
+    lijst.replaceChildren(...rijen, wis);
+  }
+
+  /* ---------- Zoeken (Radio Browser, open zendergids) ---------- */
+  const SERVERS = ["https://de1.api.radio-browser.info", "https://fi1.api.radio-browser.info", "https://all.api.radio-browser.info"];
+  const LANDEN = ["NL", "BE", "DE", "GB", "IE", "FR", "ES", "PT", "IT", "AT", "CH", "DK", "SE", "NO", "FI", "PL", "GR", "TR", "US", "CA", "BR", "AU", "ID", "SR", "JP", "ZA"];
+  const GENRES = ["rock", "classic rock", "pop", "60s", "70s", "80s", "90s", "alternative", "metal", "blues", "jazz", "soul", "reggae", "country", "folk", "classical", "dance", "house", "ambient", "hip hop", "chanson", "news", "talk", "christmas"];
+  function vulKeuzes() {
+    const land = $("land").value, genre = $("genre").value;
+    $("land").replaceChildren(new Option(t("alleLanden"), ""), ...LANDEN.map((c) => [c, naamLand(c)]).sort((a, b) => a[1].localeCompare(b[1], taal)).map(([c, n]) => new Option(n, c)));
+    $("genre").replaceChildren(new Option(t("alleGenres"), ""), ...GENRES.map((w, i) => new Option(TALEN[taal].genres[i], w)));
+    $("land").value = land; $("genre").value = genre;
+  }
+
+  let gevonden = null, meer = false, vraag = 0, wachtZoek = 0, plek = 0;
+  async function haal(pad) {
+    let fout;
+    for (const s of SERVERS) {
+      try { const r = await fetch(s + pad, { signal: AbortSignal.timeout(8000) }); if (r.ok) return await r.json(); fout = new Error(r.status); } catch (e) { fout = e; }
+    }
+    throw fout;
+  }
+  async function zoek(verder) {
+    const ik = ++vraag, PER = 60;
+    if (!verder) { gevonden = null; plek = 0; leeg("bezig"); }
+    const p = new URLSearchParams({ hidebroken: "true", order: "clickcount", reverse: "true", limit: PER, offset: plek });
+    if ($("q").value.trim()) p.set("name", $("q").value.trim());
+    if ($("land").value) p.set("countrycode", $("land").value);
+    if ($("genre").value) p.set("tag", $("genre").value);
+    try {
+      const data = await haal("/json/stations/search?" + p);
+      if (ik !== vraag) return;
+      const al = verder ? gevonden : [], gezien = new Set(al.map((z) => z.url));
+      const nieuw = data.filter((s) => !s.hls && /^https?:/.test(s.url_resolved) && !/FLV/i.test(s.codec)).map((s) => {
+        const tags = s.tags.split(",").map((w) => w.trim()).filter(Boolean).slice(0, 2).join(", ");
+        return { id: s.stationuuid, naam: s.name.replace(/\s+/g, " ").trim() || t("naamloos"), tags, url: s.url_resolved, logo: /^https?:/.test(s.favicon) ? s.favicon : "", land: s.countrycode };
+      }).filter((z) => !gezien.has(z.url) && gezien.add(z.url));
+      gevonden = al.concat(nieuw); plek += PER; meer = data.length === PER;
+      if (tab === "zoek") tekenGevonden();
+    } catch {
+      if (ik === vraag && tab === "zoek") {
+        leeg("gidsWeg");
+        const b = el("button", "meer", t("nogmaals")); b.onclick = () => zoek(); lijst.append(b);
+      }
+    }
+  }
+  function tekenGevonden() {
+    if (!gevonden.length) return leeg("niets");
+    toonZenders(gevonden);
+    if (meer) { const b = el("button", "meer", t("meer")); b.onclick = () => { b.disabled = true; b.textContent = t("laden"); zoek(true); }; lijst.append(b); }
+  }
+  $("zoekform").addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(wachtZoek); zoek(); });
+  $("q").addEventListener("input", () => { clearTimeout(wachtZoek); wachtZoek = setTimeout(() => zoek(), 400); });
+  $("land").onchange = $("genre").onchange = () => zoek();
+
+  /* ---------- Slaaptimer ---------- */
+  let slaapOm = 0;
+  $("slaap").onchange = (e) => { const m = +e.target.value; slaapOm = m ? Date.now() + m * 60000 : 0; tikSlaap(); };
+  function tikSlaap() {
+    const over = slaapOm - Date.now();
+    if (slaapOm && over <= 0) { slaapOm = 0; $("slaap").value = "0"; if (wilSpelen) { stop(); stand("slaapGestopt"); } audio.volume = volume(); }
+    else if (slaapOm && over < 20000) audio.volume = volume() * over / 20000;   // rustig wegdraaien
+    else audio.volume = volume();
+    $("slaaptekst").textContent = slaapOm ? t("stoptOver", { n: over > 60000 ? Math.ceil(over / 60000) + " min" : Math.ceil(over / 1000) + " s" }) : t("slaaptimer");
+  }
+  setInterval(() => { if (slaapOm) tikSlaap(); }, 1000);
+
+  /* ---------- Bediening ---------- */
+  const volume = () => (+$("volume").value / 100) ** 2;   // gevoelsmatig gelijkmatig
+  $("volume").value = lees("volume", 80); audio.volume = volume();
+  $("volume").oninput = () => { audio.volume = volume(); bewaar("volume", +$("volume").value); };
+  $("speel").onclick = wissel; $("vorige").onclick = () => stap(-1); $("volgende").onclick = () => stap(1);
+  $("ster").innerHTML = STER; $("ster").onclick = () => { wisselFav(zender); if (tab !== "gehoord") tekenLijst(); };
+  const tabs = [...document.querySelectorAll("[data-tab]")];
+  tabs.forEach((b, i) => {
+    b.onclick = () => { tab = b.dataset.tab; tekenLijst(); lijst.scrollTop = 0; if (tab === "zoek") $("q").focus(); };
+    b.onkeydown = (e) => { const n = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (n) { e.stopPropagation(); const v = tabs[(i + n + tabs.length) % tabs.length]; tab = v.dataset.tab; tekenLijst(); v.focus(); } };
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, select")) return;
+    if (e.key === " " && !e.target.closest("button, a")) { e.preventDefault(); wissel(); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); stap(1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); stap(-1); }
+  });
+
+  // Vaste teksten staan in index.html met data-t (tekst), data-label (voorgelezen naam) of data-hint (voorbeeldtekst).
+  function vertaal() {
+    document.documentElement.lang = taal;
+    document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
+    document.querySelectorAll("[data-label]").forEach((e) => e.setAttribute("aria-label", t(e.dataset.label)));
+    document.querySelectorAll("[data-hint]").forEach((e) => { e.placeholder = t(e.dataset.hint); });
+    $("tabnl").textContent = naamLand("NL");
+    $("taalcode").textContent = taal.toUpperCase();
+    vulKeuzes();
+    if ($("update").dataset.versie) $("update").textContent = t("bijwerken", { v: $("update").dataset.versie });
+  }
+  $("taal").append(...Object.entries(TALEN).map(([c, v]) => new Option(v.taal, c)));
+  $("taal").value = taal;
+  $("taal").onchange = () => {
+    taal = $("taal").value; bewaar("taal", taal);
+    vertaal(); $("stand").textContent = t(standNu); tikSlaap(); tekenKnop(); tekenSpeler(); tekenLijst();
+  };
+  vertaal();
+
+  /* ---------- Nieuwe versie (alleen Windows-programma) ---------- */
+  if (window.radioApp) window.radioApp.opUpdate((versie) => { $("update").hidden = false; $("update").dataset.versie = versie; $("update").textContent = t("bijwerken", { v: versie }); });
+  $("update").onclick = () => window.radioApp.installeer();
+
+  kijkt = lees("kijkt", false);
+  if (tab === "fav") reeks = favorieten;
+  if (zender) { if (!reeks.some((z) => z.id === zender.id) && window.ZENDERS.some((z) => z.id === zender.id)) reeks = window.ZENDERS; stand("laatst"); }
+  else { zender = reeks[0]; stand("klaar"); }
+  tekenSpeler();
+  tekenBand(); tekenLijst(); tekenKnop();
+})();

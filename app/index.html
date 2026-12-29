@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio</title>
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="icoon.svg" type="image/svg+xml">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body>
+<main>
+  <section class="toestel" aria-label="Radio">
+    <div class="nu">
+      <div id="beeld" aria-hidden="true"></div>
+      <div class="nu-tekst">
+        <p class="stand" id="stand" role="status"></p>
+        <h1 id="naam">Radio</h1>
+        <p class="titel" id="titel"></p>
+      </div>
+      <button class="ster groot" id="ster" aria-pressed="false" hidden></button>
+    </div>
+
+    <div class="schaal">
+      <div class="band" id="band" tabindex="-1"></div>
+      <div class="naald" aria-hidden="true"></div>
+    </div>
+
+    <div class="knoppen">
+      <div class="transport">
+        <button id="vorige" data-label="vorige"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM19 5v14L9.5 12z"/></svg></button>
+        <button id="speel" class="speel"><svg viewBox="0 0 24 24"><path class="i-speel" d="M8 4.5v15L20 12z"/><path class="i-stop" d="M6.5 6.5h11v11h-11z"/></svg></button>
+        <button id="volgende" data-label="volgende"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM5 5l9.5 7L5 19z"/></svg></button>
+      </div>
+      <button id="kijk" class="kijk" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM8 20.5h8"/></svg><span></span></button>
+      <label class="volume"><span data-t="volume"></span><input type="range" id="volume" min="0" max="100" step="1"></label>
+      <label class="slaap"><span id="slaaptekst"></span>
+        <select id="slaap"><option value="0" data-t="uit"></option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60" data-t="uur1"></option><option value="90" data-t="uur15"></option></select>
+      </label>
+    </div>
+  </section>
+
+  <section class="scherm" aria-label="Video">
+    <video id="audio" preload="none" playsinline></video>
+    <div class="schermknoppen">
+      <button id="mini" data-t="losVenster"></button>
+      <button id="vol" data-t="volScherm"></button>
+    </div>
+  </section>
+
+  <div class="balk">
+  <nav class="tabs" role="tablist" aria-label="Radio">
+    <button role="tab" data-tab="nl" id="tabnl"></button>
+    <button role="tab" data-tab="fav" data-t="favorieten"></button>
+    <button role="tab" data-tab="zoek" data-t="zoeken"></button>
+    <button role="tab" data-tab="gehoord" data-t="gehoord"></button>
+  </nav>
+  <button id="update" class="update" hidden></button>
+  <label class="taal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18"/></svg><span id="taalcode" aria-hidden="true"></span><select id="taal" data-label="kiesTaal"></select></label>
+  </div>
+
+  <form class="zoek" id="zoekform" hidden>
+    <input type="search" id="q" data-hint="naamZender" data-label="naamZender" autocomplete="off">
+    <select id="land" data-label="land"></select>
+    <select id="genre" data-label="genre"></select>
+  </form>
+  <section id="lijst" role="tabpanel" aria-live="polite"></section>
+</main>
+<script src="hls.min.js"></script>
+<script src="talen.js"></script>
+<script src="zenders.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

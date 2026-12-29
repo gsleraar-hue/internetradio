@@ -1,0 +1,1 @@
+{"name": "Radio", "short_name": "Radio", "lang": "nl", "start_url": "/", "display": "standalone", "background_color": "#0f2f2b", "theme_color": "#0f2f2b", "icons": [{"src": "icoon.svg", "sizes": "any", "type": "image/svg+xml"}]}

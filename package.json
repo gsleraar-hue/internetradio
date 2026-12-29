@@ -1,0 +1,51 @@
+{
+  "name": "radio",
+  "productName": "Radio",
+  "version": "1.2.0",
+  "description": "Internetradio",
+  "author": "gsleraar-hue",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test-zenders.js",
+    "bouw": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "nl.janwolter.radio",
+    "files": [
+      "app/**",
+      "electron/**",
+      "server.js"
+    ],
+    "directories": {
+      "output": "installatie",
+      "buildResources": "bouw"
+    },
+    "win": {
+      "icon": "bouw/icoon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Radio-installatie-${version}.exe"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "gsleraar-hue",
+      "repo": "internetradio"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "hls.js": "^1.7.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gsleraar-hue/internetradio.git"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}
