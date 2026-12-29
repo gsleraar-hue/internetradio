@@ -16,12 +16,12 @@
   async function haal(taal, wat, signaal) {
     const r = await fetch(`https://${taal}.wikipedia.org/w/api.php?` + new URLSearchParams({
       action: "query", format: "json", formatversion: 2, origin: "*", redirects: 1, ...wat,
-      prop: "extracts|info|pageprops|pageimages", exintro: 1, explaintext: 1, exlimit: 12, inprop: "url", ppprop: "disambiguation", piprop: "thumbnail", pithumbsize: 330, pilimit: 12
+      prop: "extracts|info|pageprops|pageimages" + (wat.lllang ? "|langlinks" : ""), exintro: 1, explaintext: 1, exlimit: 12, inprop: "url", ppprop: "disambiguation", piprop: "thumbnail", pithumbsize: 330, pilimit: 12
     }), { signal: signaal, headers: { "Api-User-Agent": "InternetRadio/1.8" } });   // Wikipedia vraagt programma's zich te melden
     if (!r.ok) throw new Error(r.status);
     return ((await r.json()).query?.pages || []).filter((p) => p.extract && !p.pageprops);
   }
-  const haalArtikelen = (taal, a, b, signaal) => haal(taal, { generator: "search", gsrsearch: `"${a}" "${b}"`, gsrlimit: 12, gsrnamespace: 0 }, signaal);
+  const haalArtikelen = (taal, a, b, signaal, naar) => haal(taal, { ...(naar && { lllang: naar, lllimit: "max" }), generator: "search", gsrsearch: `"${a}" "${b}"`, gsrlimit: 12, gsrnamespace: 0 }, signaal);
 
   // Foto: alleen van het artikel over precies deze artiest. Bestaan er twee muzikanten met die naam, dan geen foto.
   const SOORTEN = { nl: ["band", "zanger", "zangeres", "groep", "rapper"], en: ["band", "singer", "musician", "group", "rapper"], de: ["Band", "Sänger", "Sängerin", "Musiker"], fr: ["groupe", "chanteur", "chanteuse", "musicien"], es: ["banda", "cantante", "grupo", "músico"] };
@@ -32,10 +32,13 @@
     const bron = wie.length === 1 && wie[0].thumbnail?.source;
     return bron && !/\.svg|logo/i.test(bron) ? { foto: bron, wie: naam(wie[0]), wieUrl: wie[0].fullurl } : null;
   }
-  async function zoekFoto(talen, artiest, tekst, signaal) {
+  const haalArtiest = (l, artiest, tekst, signaal) => {
     const kort = eerste(artiest), i = tekst.toLowerCase().indexOf(kort.toLowerCase()), zoals = i < 0 ? kort : tekst.slice(i, i + kort.length);   // schrijfwijze van Wikipedia, niet "TAKE THAT"
+    return haal(l, { titles: [zoals, ...SOORTEN[l].map((x) => `${zoals} (${x})`)].join("|") }, signaal);
+  };
+  async function zoekFoto(talen, artiest, tekst, signaal) {
     for (const l of talen) {
-      const f = foto(await haal(l, { titles: [zoals, ...SOORTEN[l].map((x) => `${zoals} (${x})`)].join("|") }, signaal), artiest);
+      const f = foto(await haalArtiest(l, artiest, tekst, signaal), artiest);
       if (f) return f;
     }
     return null;
@@ -77,27 +80,52 @@
     return treffers[0] ? treffers[0].artworkUrl100.replace(/100x100bb/, "400x400bb") : null;
   };
 
-  // Geeft { over, zinnen, url, taal, foto?, wie?, wieUrl? } of null.
+  /* Geeft { over, zinnen, url, taal, foto?, wie?, wieUrl? } of null.
+     Eerst alles in de eigen taal: het nummer, dan de artiest. Engels pas als er in de eigen taal niets is. */
   window.zoekFeit = async (titel, taal, signaal) => {
     const d = delen(titel); if (!d) return null;
-    const talen = taal === "en" ? ["en"] : [taal, "en"], artiesten = [], alles = [];
-    for (const l of talen) {
-      const paginas = await haalArtikelen(l, eerste(d[0]), eerste(d[1]), signaal);
-      alles.push(paginas);
-      const maak = (p) => ({ over: naam(p), zinnen: kort(p.extract, l), url: p.fullurl, taal: l });
-      const nummers = paginas.map((p) => ({ p, i: soort(p) !== "nummer" ? -1 : [0, 1].findIndex((i) => heet(p, d[i]) && plat(p.extract).includes(plat(eerste(d[1 - i])))) })).filter((x) => x.i >= 0);
-      if (nummers.length === 1) {
-        const f = maak(nummers[0].p), artiest = d[1 - nummers[0].i];
-        if (f.zinnen.join(" ").length >= 80) {
-          let beeld = alles.map((x) => foto(x, artiest)).find(Boolean) || null;
-          if (!beeld) try { beeld = await zoekFoto(talen, artiest, nummers[0].p.extract, signaal); } catch { /* feitje zonder foto */ }
-          return { ...f, ...beeld };
-        }
-      }
-      const wie = paginas.filter((p) => soort(p) === "artiest" && (heet(p, d[0]) || heet(p, d[1])));
-      if (wie.length === 1) artiesten.push({ ...maak(wie[0]), ...foto(paginas, naam(wie[0])) });
+    const a = eerste(d[0]), b = eerste(d[1]);
+    const maak = (p, l) => ({ over: naam(p), zinnen: kort(p.extract, l), url: p.fullurl, taal: l });
+    const lang = (f, n) => (f.zinnen.join(" ").length >= n ? f : null);
+    const nummerIn = (paginas) => {
+      const n = paginas.map((p) => ({ p, i: soort(p) !== "nummer" ? -1 : [0, 1].findIndex((i) => heet(p, d[i]) && plat(p.extract).includes(plat(eerste(d[1 - i])))) })).filter((x) => x.i >= 0);
+      return n.length === 1 ? { p: n[0].p, artiest: d[1 - n[0].i] } : null;
+    };
+    const artiestIn = (paginas, wie = d) => { const w = paginas.filter((p) => soort(p) === "artiest" && wie.some((x) => heet(p, x))); return w.length === 1 ? w[0] : null; };
+    const talen = taal === "en" ? ["en"] : [taal, "en"], alles = [];
+    const metFoto = async (f, artiest, tekst) => {
+      let beeld = alles.map((x) => foto(x, artiest)).find(Boolean) || null;
+      if (!beeld) try { beeld = await zoekFoto(talen, artiest, tekst, signaal); } catch { /* feitje zonder foto */ }
+      return { ...f, ...beeld };
+    };
+
+    const eigen = await haalArtikelen(taal, a, b, signaal); alles.push(eigen);
+    const n = nummerIn(eigen), fn = n && lang(maak(n.p, taal), 80);
+    if (fn) return metFoto(fn, n.artiest, n.p.extract);
+    const w = artiestIn(eigen), fw = w && lang(maak(w, taal), 60);
+    if (taal === "en") return fw ? metFoto(fw, fw.over, w.extract) : null;
+
+    const engels = await haalArtikelen("en", a, b, signaal, taal); alles.push(engels);
+    const en = nummerIn(engels), ew = artiestIn(engels);
+    // Het Engelse artikel verwijst zelf naar dat in de eigen taal: zo missen we er geen met een andere naam.
+    const vertaald = async (p, wat, minstens) => {
+      const titels = p?.langlinks?.[0]?.title; if (!titels) return null;
+      const v = (await haal(taal, { titles: titels }, signaal))[0];
+      return v && soort(v) === wat ? lang(maak(v, taal), minstens) : null;
+    };
+    const vn = en && await vertaald(en.p, "nummer", 80);
+    if (vn) return metFoto(vn, en.artiest, en.p.extract);
+    if (fw) return metFoto(fw, fw.over, w.extract);
+    const vw = ew && await vertaald(ew, "artiest", 60);
+    if (vw) return metFoto(vw, naam(ew), ew.extract);
+    if (en) {
+      const paginas = await haalArtiest(taal, en.artiest, en.p.extract, signaal), p = artiestIn(paginas, [en.artiest]); alles.push(paginas);
+      const f = p && lang(maak(p, taal), 60);
+      if (f) return metFoto(f, en.artiest, en.p.extract);
+      const fe = lang(maak(en.p, "en"), 80);
+      if (fe) return metFoto(fe, en.artiest, en.p.extract);
     }
-    const f = artiesten.find((x) => x.zinnen.join(" ").length >= 60);
-    return f ? { ...artiesten.find((x) => x.foto && plat(x.over) === plat(f.over)), ...f } : null;
+    const fe = ew && lang(maak(ew, "en"), 60);
+    return fe ? metFoto(fe, naam(ew), ew.extract) : null;
   };
 })();

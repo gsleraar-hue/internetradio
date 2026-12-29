@@ -276,7 +276,7 @@
 
   /* ---------- Hoes en feitje bij het nummer (feiten.js) ---------- */
   let feitAan = lees("feitjes", true), feitVan = "", feitStop = null, feitKlok = 0;
-  const feitCache = new Map(lees("feiten2", []));   // onthouden: radiozenders herhalen veel, zo hoeft Wikipedia maar één keer bevraagd
+  const feitCache = new Map(lees("feiten3", []));   // onthouden: radiozenders herhalen veel, zo hoeft Wikipedia maar één keer bevraagd
   function toonFeit(nummer, nogmaals) {
     if (!nummer) clearTimeout(hoesKlok);
     if (nummer === feitVan && !nogmaals) return;
@@ -300,7 +300,7 @@
       try {
         const f = await window.zoekFeit(nummer, taal, stop.signal);
         feitCache.set(sleutel, f); if (feitCache.size > 300) feitCache.delete(feitCache.keys().next().value);
-        bewaar("feiten2", [...feitCache]);
+        bewaar("feiten3", [...feitCache]);
         if (feitStop === stop && feitVan === nummer) zetFeit(f);
       } catch { if (feitStop === stop && feitVan === nummer && keer < 1) feitKlok = setTimeout(zoek, 45000, keer + 1); }   // te druk of geen internet: nog één keer
       finally { clearTimeout(klok); }
@@ -318,7 +318,7 @@
   }
   function zetFeit(f) {
     $("feit").hidden = !f; if (!f) return;
-    const p = $("feittekst"); p.lang = f.taal; p.textContent = f.zinnen.join(" "); rolTerug(4);
+    const p = $("feittekst"); p.lang = f.taal; rolTerug(4); p.replaceChildren(el("span", "", f.zinnen.join(" ")));
     $("feitbron").textContent = t("meerOver", { n: f.over }); $("feitbron").href = f.url;
     const a = $("artiest"), i = a.firstChild;
     a.hidden = true; i.onload = null; i.removeAttribute("src");
@@ -337,23 +337,44 @@
   }
   new ResizeObserver(pasNaam).observe(document.querySelector(".nu-tekst"));
   // Lange tekst scrolt. Onderaan vervaagt hij zolang er nog meer komt.
-  function meerTekst() { const p = $("feittekst"); p.classList.toggle("verder", p.scrollHeight - p.clientHeight - p.scrollTop > 3); }
-  $("feittekst").addEventListener("scroll", meerTekst, { passive: true });
-  new ResizeObserver(meerTekst).observe($("feittekst"));
   // De tekst loopt vanzelf door in leestempo. De muis erop is pauze; wie zelf scrolt, houdt hem in de hand tot het volgende nummer.
+  // Het lopen is een animatie met transform: scrollTop springt per hele pixel en dat schokt op deze snelheid.
   const TEMPO = 14;   // letters per seconde
-  let rolPlek = 0, rolRust = 0, rolZelf = false, rolEind = false;
-  function rolTerug(rust) { rolPlek = 0; rolRust = rust; rolZelf = rolEind = false; $("feittekst").scrollTop = 0; }
+  let rol = null, rolRust = 0, rolZelf = false, rolEind = false;
+  const rolTekst = () => $("feittekst").firstElementChild;
+  const rolRuimte = () => rolTekst() ? rolTekst().offsetHeight - $("feittekst").clientHeight : 0;
+  const rolPlek = () => $("feittekst").scrollTop + (rol ? -new DOMMatrix(getComputedStyle(rolTekst()).transform).m42 : 0);
+  function rolNaar(van, naar, duur, gang) {
+    rol?.cancel();
+    rol = rolTekst().animate([{ transform: `translateY(${-van}px)` }, { transform: `translateY(${-naar}px)` }], { duration: Math.max(1, duur), easing: gang, fill: "forwards" });
+  }
+  function rolTerug(rust) { rol?.cancel(); rol = null; rolRust = rust; rolZelf = rolEind = false; $("feittekst").scrollTop = 0; }
+  function rolOver() {   // de gebruiker neemt het over, op de plek waar de tekst is
+    if (rolZelf) return;
+    const plek = rolPlek(); rol?.cancel(); rol = null; rolZelf = true; $("feittekst").scrollTop = plek;
+  }
+  function meerTekst() { $("feittekst").classList.toggle("verder", rolRuimte() - rolPlek() > 3); }
+  function rolVerder(plek) {
+    const rest = rolRuimte();
+    rolNaar(plek, rest, (rest - plek) / (rolTekst().offsetHeight / rolTekst().textContent.length * TEMPO) * 1000, "linear");
+  }
   setInterval(() => {
-    const p = $("feittekst"), rest = p.scrollHeight - p.clientHeight;
-    if (rolZelf || rest < 4 || document.hidden || rustig.matches || p.matches(":hover, :focus-visible")) return;
-    if (rolRust > 0) { rolRust -= 0.05; return; }
-    if (rolEind) { p.scrollTo({ top: 0, behavior: "smooth" }); rolPlek = 0; rolEind = false; rolRust = 20; return; }   // terug naar het begin en even rust
-    rolPlek = Math.min(rest, rolPlek + p.scrollHeight / p.textContent.length * TEMPO * 0.05);
-    p.scrollTop = rolPlek;
-    if (rolPlek >= rest) { rolEind = true; rolRust = 6; }
-  }, 50);
-  for (const e of ["wheel", "pointerdown", "keydown"]) $("feittekst").addEventListener(e, () => { rolZelf = true; }, { passive: true });
+    const p = $("feittekst"), rest = rolRuimte();
+    if (rolZelf || rest < 4 || rustig.matches) return;
+    const stil = document.hidden || p.matches(":hover, :focus-visible");
+    if (rol && rol.playState !== "finished") { if (stil) rol.pause(); else if (rol.playState === "paused") rol.play(); meerTekst(); return; }
+    if (stil) return;
+    meerTekst();
+    if (rolRust > 0) { rolRust -= 0.1; return; }
+    if (rolEind) { rolNaar(rolPlek(), 0, 700, "ease-in-out"); rolEind = false; rolRust = 20; return; }   // terug naar het begin en even rust
+    if (rolPlek() < rest - 1) rolVerder(rolPlek()); else { rolEind = true; rolRust = 6; }
+  }, 100);
+  $("feittekst").addEventListener("scroll", meerTekst, { passive: true });
+  new ResizeObserver(() => {   // andere breedte, andere regels: verder vanaf dezelfde plek
+    if (rol && !rolZelf) { const plek = Math.max(0, Math.min(rolPlek(), rolRuimte())); if (rolRuimte() < 4) rolTerug(4); else if (rolRust <= 0) rolVerder(plek); }
+    meerTekst();
+  }).observe($("feittekst"));
+  for (const e of ["wheel", "pointerdown", "keydown"]) $("feittekst").addEventListener(e, rolOver, { passive: true });
   document.fonts?.ready.then(() => { pasNaam(); meerTekst(); });
   function tekenFeitknop() { $("feitjes").setAttribute("aria-pressed", feitAan); document.body.classList.toggle("feiten", feitAan); }
   $("feitjes").onclick = () => { feitAan = !feitAan; bewaar("feitjes", feitAan); tekenFeitknop(); toonFeit(feitVan, true); };
@@ -667,7 +688,7 @@
   vertaal();
 
   /* ---------- Nieuwe versie (alleen Windows-programma) ---------- */
-  for (const oud of ["feitcache", "feiten"]) localStorage.removeItem("radio." + oud);   // korte teksten uit 1.5 en 1.6
+  for (const oud of ["feitcache", "feiten", "feiten2"]) localStorage.removeItem("radio." + oud);   // feitjes van voor 1.8.4
   if (window.radioApp) window.radioApp.opUpdate((versie) => { $("update").hidden = false; $("update").dataset.versie = versie; $("update").textContent = t("bijwerken", { v: versie }); });
   $("update").onclick = () => window.radioApp.installeer();
 
