@@ -1,7 +1,7 @@
 {
   "name": "radio",
   "productName": "Radio",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Internetradio",
   "author": "gsleraar-hue",
   "private": true,
@@ -32,6 +32,13 @@
       "category": "public.app-category.music",
       "identity": "-",
       "hardenedRuntime": false,
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Radio zoekt Chromecast- en AirPlay-apparaten om op af te spelen. / Radio looks for Chromecast and AirPlay devices to play on.",
+        "NSBonjourServices": [
+          "_googlecast._tcp",
+          "_airplay._tcp"
+        ]
+      },
       "artifactName": "Radio-mac-${version}.${ext}"
     },
     "nsis": {
@@ -55,6 +62,9 @@
     "url": "https://github.com/gsleraar-hue/internetradio.git"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@sonn-audio/node-airplay": "^0.1.7",
+    "dns-packet": "^5.6.1",
     "electron-updater": "^6.8.11"
   }
 }

@@ -2,13 +2,14 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, net, protocol, scr
 const fs = require("fs"), path = require("path"), { pathToFileURL } = require("url");
 const { autoUpdater } = require("electron-updater");
 const { volgTitels, npoBeeld } = require("../server.js");
+const { zoek, Chromecast, AirPlay } = require("./uitzenden.js");
 
 const APP = path.join(__dirname, "..", "app"), START = "radio://app/index.html", MAC = process.platform === "darwin";
 const beeld = (n) => nativeImage.createFromPath(path.join(__dirname, "iconen", n + ".png"));
 if (process.env.RADIO_TESTMAP) app.setPath("userData", process.env.RADIO_TESTMAP);
 app.setAppUserModelId("nl.janwolter.radio");
 // Eigen adres in plaats van een poort: botst nooit met iets anders op de computer.
-protocol.registerSchemesAsPrivileged([{ scheme: "radio", privileges: { standard: true, supportFetchAPI: true, corsEnabled: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: "radio", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
 let venster, vak, afsluiten = false, stopTitels = null, nu = { speelt: false, zender: "", titel: "" }, nieuw = null;
@@ -77,6 +78,30 @@ function tekenVak() {
   ]));
 }
 
+// Afspelen op een ander apparaat (uitzenden.js).
+let apparaten = [], uit = null;
+const meldUit = (soort, waarde) => { if (venster) venster.webContents.send("uitzend", soort, waarde); };
+function verbreek() { const u = uit; uit = null; if (u) { u.removeAllListeners(); u.on("mislukt", () => {}); u.sluit(); } }
+async function verbind(id) {
+  verbreek();
+  const a = apparaten.find((x) => x.id === id); if (!a) return "mis";
+  const u = uit = a.soort === "cast" ? new Chromecast(a) : new AirPlay(a);
+  u.on("stand", (s) => meldUit("stand", s)); u.on("volume", (v) => meldUit("volume", v));
+  u.on("einde", () => { if (uit === u) { uit = null; meldUit("einde"); } });
+  try { await u.open(); } catch (e) { console.error("uitzenden:", a.naam, e.message); if (uit === u) verbreek(); return /470|pairing/.test(e.message) ? "code" : "mis"; }
+  if (uit !== u) { u.sluit(); return "mis"; }
+  return "goed";
+}
+// Chromecast wil weten wat voor geluid er komt; dat staat bij de stream zelf.
+async function soortStream(url) {
+  if (/\.m3u8/i.test(url)) return "application/x-mpegURL";
+  const stop = new AbortController(), klok = setTimeout(() => stop.abort(), 4000);
+  try {
+    const s = ((await net.fetch(url, { signal: stop.signal })).headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    return /mpegurl/.test(s) ? "application/x-mpegURL" : /aac/.test(s) ? "audio/aac" : /^(audio|application\/ogg)/.test(s) ? s : "audio/mpeg";
+  } catch { return "audio/mpeg"; } finally { clearTimeout(klok); stop.abort(); }
+}
+
 // Nieuwe versies: op GitHub kijken, op de achtergrond ophalen, installeren bij afsluiten of via de knop.
 // Op de Mac kan een programma zonder Apple-handtekening zichzelf niet vervangen: daar opent de knop de downloadpagina.
 const UITGAVEN = "gsleraar-hue/internetradio/releases/latest";
@@ -97,7 +122,10 @@ function zoekUpdates() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", toon);
-  app.on("before-quit", () => { afsluiten = true; if (stopTitels) stopTitels(); });
+  app.on("before-quit", (e) => {
+    afsluiten = true; if (stopTitels) stopTitels();
+    if (uit) { e.preventDefault(); verbreek(); setTimeout(() => app.quit(), 400); }   // eerst het andere apparaat stoppen
+  });
   app.on("activate", toon);
   app.on("window-all-closed", () => app.quit());
   app.whenReady().then(() => {
@@ -112,8 +140,20 @@ else {
       stopTitels = url ? volgTitels(String(url), (t) => { if (venster) venster.webContents.send("titel", id, t); }, () => {}) : null;
     });
     ipcMain.on("installeer", installeer);
+    ipcMain.handle("zoekapparaten", async () => (apparaten = await zoek()).map(({ id, naam, soort }) => ({ id, naam, soort })));
+    ipcMain.handle("verbind", (e, id) => verbind(String(id)));
+    ipcMain.on("verbreek", verbreek);
+    ipcMain.on("uitzend", async (e, z) => {
+      const u = uit; if (!u) return;
+      if (!z) return u.stop();
+      if (!u.speel) return;
+      u.beurt = z.url; const type = await soortStream(String(z.url));
+      if (uit === u && u.beurt === z.url) u.speel({ url: String(z.url), naam: String(z.naam), logo: z.logo ? String(z.logo) : "", type });
+    });
+    ipcMain.on("uitvolume", (e, v) => { if (uit) uit.volume(Math.max(0, Math.min(100, Math.round(+v) || 0))); });
+    ipcMain.on("geluid", (e, b) => { if (uit && uit.geluid) uit.geluid(Buffer.from(b)); });
     ipcMain.handle("npobeeld", (e, site) => npoBeeld(String(site)));
-    ipcMain.on("stand", (e, s) => { nu = { speelt: !!s.speelt, zender: String(s.zender || ""), titel: String(s.titel || "") }; for (const k in tekst) if (s.tekst && s.tekst[k]) tekst[k] = String(s.tekst[k]); tekenVak(); tekenKnoppen(); });
+    ipcMain.on("stand", (e, s) => { nu = { speelt: !!s.speelt, zender: String(s.zender || ""), titel: String(s.titel || "") }; if (uit && uit.titel) uit.titel(nu.titel || nu.zender, nu.titel ? nu.zender : ""); for (const k in tekst) if (s.tekst && s.tekst[k]) tekst[k] = String(s.tekst[k]); tekenVak(); tekenKnoppen(); });
     vak = new Tray(MAC ? beeld("vak").resize({ height: 18 }) : beeld("vak")); vak.on("click", toon); tekenVak();
     maakVenster(); zoekUpdates();
   });

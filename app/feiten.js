@@ -17,7 +17,7 @@
     const r = await fetch(`https://${taal}.wikipedia.org/w/api.php?` + new URLSearchParams({
       action: "query", format: "json", formatversion: 2, origin: "*", redirects: 1, ...wat,
       prop: "extracts|info|pageprops|pageimages", exintro: 1, explaintext: 1, exlimit: 12, inprop: "url", ppprop: "disambiguation", piprop: "thumbnail", pithumbsize: 330, pilimit: 12
-    }), { signal: signaal, headers: { "Api-User-Agent": "InternetRadio/1.7" } });   // Wikipedia vraagt programma's zich te melden
+    }), { signal: signaal, headers: { "Api-User-Agent": "InternetRadio/1.8" } });   // Wikipedia vraagt programma's zich te melden
     if (!r.ok) throw new Error(r.status);
     return ((await r.json()).query?.pages || []).filter((p) => p.extract && !p.pageprops);
   }

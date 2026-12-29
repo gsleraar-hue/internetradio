@@ -13,6 +13,7 @@ Features:
 - Popular stations for more than 50 countries: pick a country above the list
 - Search stations worldwide by name, country and genre
 - Cover art (iTunes), a photo of the artist and facts about the song or artist (Wikipedia) (light bulb icon to switch off)
+- Play on another device: Chromecast and AirPlay 2 speakers (cast icon)
 - Even volume: a switch that evens out loud ads and quiet passages
 - Current song, list of songs you heard, favourites, sleep timer
 - Keeps playing near the clock when you close the window
@@ -35,6 +36,7 @@ Internetradio voor Windows en Mac, vormgegeven als een oude radio. Installeren m
 | `app/feiten.js` | Zoekt hoes (iTunes) en feitje (Wikipedia) bij een nummer |
 | `app/app.js`, `app/stijl.css`, `app/index.html` | De app |
 | `electron/` | Venster, icoon bij de klok, taakbalkknoppen, bijwerken |
+| `electron/uitzenden.js` | Afspelen op Chromecast en AirPlay |
 | `server.js` | Leest nummertitels uit de stream; ook lokale server voor de browserversie |
 
 ```
@@ -55,4 +57,4 @@ Browserversie: `node server.js` en dan http://localhost:8820, of dubbelklik op `
 
 ## Credits
 
-Station directory: [Radio Browser](https://www.radio-browser.info). Video: [hls.js](https://github.com/video-dev/hls.js) (Apache 2.0). Streams, names and logos belong to the stations.
+Station directory: [Radio Browser](https://www.radio-browser.info). Video: [hls.js](https://github.com/video-dev/hls.js) (Apache 2.0). AirPlay: [node-airplay](https://github.com/sonn-audio/node-airplay) (Apache 2.0). Streams, names and logos belong to the stations.

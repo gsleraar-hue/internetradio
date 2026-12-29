@@ -26,7 +26,8 @@
 
   /* ---------- Afspelen ---------- */
   let standNu = "klaar";
-  function stand(sleutel, aan) { standNu = sleutel; $("stand").textContent = t(sleutel); $("stand").classList.toggle("aan", !!aan); }
+  let elders = null, eldersNaam = "";   // ander apparaat waarop de radio speelt: { id, naam, soort }
+  function stand(sleutel, aan) { standNu = sleutel; if (elders && sleutel === "live") sleutel = standNu = "speeltOp"; $("stand").textContent = t(sleutel, { n: eldersNaam }); $("stand").classList.toggle("aan", !!aan); }
 
   function speel(z, nieuweReeks) {
     if (nieuweReeks) reeks = nieuweReeks;
@@ -43,7 +44,12 @@
     wilSpelen = true;
     stand(poging ? "opnieuw" : "verbinden");
     sluitBeeld(); klaarVoorKlank();
-    if (kijkt && zender.beeld) startBeeld();
+    if (elders?.soort === "cast") {   // het apparaat haalt de zender zelf op
+      leegmaken(); clearTimeout(wacht); if (klank) klank.ctx.suspend();
+      window.radioApp.zend({ url: zender.url, naam: zender.naam, logo: zender.logo });
+      tekenBeeld(); volgTitels(); tekenKnop(); return;
+    }
+    if (kijkt && zender.beeld && !elders) startBeeld();
     else if (zender.hls) { leegmaken(); speelHls(zender.url, opnieuw); }
     else { audio.src = zender.url; gaSpelen(); }
     tekenBeeld();
@@ -65,16 +71,16 @@
   const DOEL = -18, MIN = -15, MAX = 9;   // dB
   let gelijk = !!window.radioApp && lees("gelijk", false), klank = null;
   function maakKlank() {
-    const ctx = new AudioContext(), bron = ctx.createMediaElementSource(audio);
+    const ctx = new AudioContext({ sampleRate: 44100 }), bron = ctx.createMediaElementSource(audio);
     const hoog = new BiquadFilterNode(ctx, { type: "highshelf", frequency: 1500, gain: 4 }), laag = new BiquadFilterNode(ctx, { type: "highpass", frequency: 38, Q: 0.5 });
     const meter = new AnalyserNode(ctx, { fftSize: 4096 }), vooruit = new DelayNode(ctx, { delayTime: 0.1 });   // iets vooruit luisteren
-    const regel = ctx.createGain(), uit = ctx.createGain(), aan = ctx.createGain(), langs = ctx.createGain();
+    const regel = ctx.createGain(), som = ctx.createGain(), uit = ctx.createGain(), aan = ctx.createGain(), langs = ctx.createGain();
     const rem = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 4, ratio: 20, attack: 0.002, release: 0.15 });
     bron.connect(hoog).connect(laag).connect(meter);
-    bron.connect(vooruit).connect(regel).connect(rem).connect(aan).connect(uit).connect(ctx.destination);
-    regel.connect(langs).connect(uit);   // schakelaar uit: buiten de begrenzer om
+    bron.connect(vooruit).connect(regel).connect(rem).connect(aan).connect(som).connect(uit).connect(ctx.destination);
+    regel.connect(langs).connect(som);   // schakelaar uit: buiten de begrenzer om
     const buf = new Float32Array(meter.fftSize);
-    klank = { ctx, regel, uit, aan, langs, kort: 0, lang: 0, db: 0, n: 0, duur: 0, bezig: "" };
+    klank = { ctx, som, regel, uit, aan, langs, kort: 0, lang: 0, db: 0, n: 0, duur: 0, bezig: "" };
     let vorige = performance.now();
     setInterval(() => {
       const nu = performance.now(), dt = Math.min((nu - vorige) / 1000, 0.5); vorige = nu;
@@ -103,10 +109,11 @@
     }, 50);
   }
   function zetVolume(v) {
+    if (elders) { window.radioApp.zendVolume(Math.sqrt(v) * 100); v = 0; }   // hier stil, daar op volume
     if (klank) { audio.volume = 1; klank.uit.gain.setTargetAtTime(v, klank.ctx.currentTime, 0.02); } else audio.volume = v;
   }
   function klaarVoorKlank() {
-    if (gelijk && !klank) { audio.crossOrigin = "anonymous"; maakKlank(); zetVolume(volume()); }
+    if ((gelijk || elders?.soort === "airplay") && !klank) { audio.crossOrigin = "anonymous"; maakKlank(); zetVolume(volume()); }
     if (!klank) return;
     klank.ctx.resume(); schakel();
   }
@@ -119,9 +126,59 @@
   $("gelijk").hidden = !window.radioApp;
   $("gelijk").onclick = () => {
     gelijk = !gelijk; bewaar("gelijk", gelijk); tekenGelijk();
-    if (!klank) { if (wilSpelen) { poging = 0; start(); } }   // eerste keer: stream opnieuw openen
+    if (!klank) { if (wilSpelen && !elders) { poging = 0; start(); } }   // eerste keer: stream opnieuw openen
     else schakel();
   };
+
+  /* ---------- Afspelen op een ander apparaat (Chromecast, AirPlay) ----------
+     Alleen in het programma. Chromecast haalt de zender zelf op; bij AirPlay gaat het geluid van hier door. */
+  let inHuis = [], zoekt = false, opnemer = null;
+  $("uitzend").hidden = !window.radioApp;
+  function tekenApparaten() {
+    $("uitzend").setAttribute("aria-pressed", !!elders);
+    const rij = (naam, extra, aan, klik) => { const b = el("button", aan ? "op" : ""); b.append(el("span", "", naam), el("small", "", extra)); b.setAttribute("aria-pressed", aan); b.onclick = klik; return b; };
+    $("apparaten").replaceChildren(el("strong", "", t("speelAfOp")), rij(t("dezeComputer"), "", !elders, () => naarApparaat(null)),
+      ...inHuis.map((a) => rij(a.naam, a.soort === "cast" ? "Chromecast" : "AirPlay", elders?.id === a.id, () => naarApparaat(a))),
+      ...(zoekt ? [el("p", "", t("zoekApparaten"))] : inHuis.length ? [] : [el("p", "", t("geenApparaten"))]));
+  }
+  $("apparaten").addEventListener("toggle", async (e) => {
+    if (e.newState !== "open" || zoekt) return;
+    zoekt = true; tekenApparaten();
+    try { inHuis = await window.radioApp.zoekApparaten(); } catch { inHuis = []; }
+    if (elders && !inHuis.some((a) => a.id === elders.id)) inHuis.push(elders);
+    zoekt = false; tekenApparaten();
+  });
+  async function naarApparaat(a) {
+    $("apparaten").hidePopover();
+    if (a?.id === elders?.id) return;
+    const speelde = wilSpelen || !!a;
+    if (wilSpelen) stop();
+    hier(); if (!a) { window.radioApp.verbreek(); if (speelde && zender) speel(zender); return; }
+    elders = a; eldersNaam = a.naam; tekenApparaten(); tekenBeeld(); stand("verbindenMet");
+    const gelukt = await window.radioApp.verbind(a.id);
+    if (elders !== a) return;
+    if (gelukt !== "goed") { hier(); return stand(gelukt === "code" ? "nietToegelaten" : "nietVerbonden"); }
+    if (a.soort === "airplay") {
+      $("volume").value = 30;   // rustig beginnen: een HomePod meldt niet hoe hard hij stond
+      klaarVoorKlank();
+      if (!opnemer) { await klank.ctx.audioWorklet.addModule("opname.js"); opnemer = new AudioWorkletNode(klank.ctx, "opname", { numberOfOutputs: 0, channelCount: 2, channelCountMode: "explicit" }); opnemer.port.onmessage = (e) => { if (elders?.soort === "airplay" && wilSpelen) window.radioApp.zendGeluid(e.data); }; klank.som.connect(opnemer); }
+      if (elders !== a) return;
+      zetVolume(volume());
+    }
+    if (zender) speel(zender);
+  }
+  // Terug naar deze computer
+  function hier() { elders = null; $("volume").value = lees("volume", 80); zetVolume(volume()); tekenApparaten(); tekenBeeld(); }
+  if (window.radioApp) window.radioApp.opUitzend((soort, waarde) => {
+    if (!elders) return;
+    if (soort === "volume") { if (!slaapOm && !$("volume").matches(":active")) $("volume").value = waarde; }
+    else if (soort === "einde") { if (wilSpelen) stop(); hier(); stand("nietMeer"); }
+    else if (!wilSpelen) return;
+    else if (waarde === "live") stand("live", true);
+    else if (waarde === "laden") stand("laden");
+    else if (waarde === "fout") { stop(); stand("nietOntvangen"); }
+    else if (waarde === "pauze") stop();
+  });
 
   /* ---------- Beeld uit de studio ---------- */
   function sluitBeeld() { beurt++; if (hls) { hls.destroy(); hls = null; } }
@@ -159,7 +216,7 @@
     if (wilSpelen || kijkt) start(); else tekenBeeld();
   }
   function tekenBeeld() {
-    const kan = !!(zender && zender.beeld), op = kan && kijkt && wilSpelen;
+    const kan = !!(zender && zender.beeld && !elders), op = kan && kijkt && wilSpelen;
     $("kijk").hidden = !kan; $("kijk").setAttribute("aria-pressed", op);
     $("kijk").lastElementChild.textContent = t(op ? "alleenGeluid" : "kijken");
     document.body.classList.toggle("kijkt", op);
@@ -179,6 +236,7 @@
     if (titels) { titels.close(); titels = null; }
     $("titel").textContent = ""; toonFeit("");
     if (klank) klank.ctx.suspend();
+    if (elders) window.radioApp.zend(null);
     stand("gestopt"); tekenKnop(); tekenBeeld(); zetMedia("");
   }
 
@@ -197,7 +255,7 @@
   audio.addEventListener("ended", opnieuw);
   // Koptelefoon eruit of een ander programma pauzeert: netjes stoppen.
   audio.addEventListener("pause", () => { if (wilSpelen && !audio.error && !audio.ended && audio.readyState > 2) stop(); });
-  window.addEventListener("online", () => { if (wilSpelen && audio.paused) { poging = 0; start(); } });
+  window.addEventListener("online", () => { if (wilSpelen && audio.paused && elders?.soort !== "cast") { poging = 0; start(); } });
 
   function volgTitels() {
     if (titels) titels.close();
@@ -266,10 +324,12 @@
     }
     meerTekst();
   }
-  // Zendernaam: lange namen iets kleiner in plaats van afgekapt.
+  // Zendernaam en titel: lange namen iets kleiner in plaats van afgekapt.
   function pasNaam() {
-    const h = $("naam"); h.style.fontSize = "";
-    if (h.scrollWidth > h.clientWidth && h.clientWidth) h.style.fontSize = Math.max(18, Math.floor(parseFloat(getComputedStyle(h).fontSize) * h.clientWidth / h.scrollWidth * 0.985)) + "px";
+    for (const [id, klein] of [["naam", 18], ["titel", 14]]) {
+      const h = $(id); h.style.fontSize = "";
+      if (h.scrollWidth > h.clientWidth && h.clientWidth) h.style.fontSize = Math.max(klein, Math.floor(parseFloat(getComputedStyle(h).fontSize) * h.clientWidth / h.scrollWidth * 0.985)) + "px";
+    }
   }
   new ResizeObserver(pasNaam).observe(document.querySelector(".nu-tekst"));
   // Lange tekst scrolt. Onderaan vervaagt hij zolang er nog meer komt.
@@ -285,7 +345,7 @@
     // "NPO Radio 1 - Programma - EO" → zendernaam vooraan is dubbelop
     if (nummer.toLowerCase().startsWith(z.naam.toLowerCase() + " - ")) nummer = nummer.slice(z.naam.length + 3);
     if (nummer.toLowerCase() === z.naam.toLowerCase() || !/\p{L}{2}/u.test(nummer) || /^(commercial|ad|reclame)s?[-_ ]?(in|uit|out|break)?$/i.test(nummer)) nummer = "";
-    $("titel").textContent = nummer; toonFeit(nummer);
+    $("titel").textContent = $("titel").title = nummer; pasNaam(); toonFeit(nummer);
     zetMedia(nummer);
     if (!nummer || (gehoord[0] && gehoord[0].t === nummer && gehoord[0].z === z.naam)) return;
     gehoord.unshift({ t: nummer, z: z.naam, om: Date.now() });
@@ -541,7 +601,7 @@
   /* ---------- Bediening ---------- */
   const volume = () => (+$("volume").value / 100) ** 2;   // gevoelsmatig gelijkmatig
   $("volume").value = lees("volume", 80); zetVolume(volume()); tekenGelijk(); tekenFeitknop();
-  $("volume").oninput = () => { zetVolume(volume()); bewaar("volume", +$("volume").value); };
+  $("volume").oninput = () => { zetVolume(volume()); if (!elders) bewaar("volume", +$("volume").value); };
   $("speel").onclick = wissel; $("vorige").onclick = () => stap(-1); $("volgende").onclick = () => stap(1);
   $("ster").innerHTML = STER; $("ster").onclick = () => { wisselFav(zender); if (tab !== "gehoord") tekenLijst(); };
   const tabs = [...document.querySelectorAll("[data-tab]")];
@@ -562,6 +622,7 @@
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
     document.querySelectorAll("[data-label]").forEach((e) => e.setAttribute("aria-label", t(e.dataset.label)));
     $("gelijk").title = t("gelijkUitleg"); $("gelijk").setAttribute("aria-label", t("gelijk"));
+    $("uitzend").title = t("uitzendUitleg"); $("uitzend").setAttribute("aria-label", t("uitzend"));
     $("feitjes").title = t("feitjesUitleg"); $("feitjes").setAttribute("aria-label", t("feitjes"));
     if (feitVan) toonFeit(feitVan, true);
     document.querySelectorAll("[data-hint]").forEach((e) => { e.placeholder = t(e.dataset.hint); });
@@ -574,7 +635,7 @@
   $("taal").value = taal;
   $("taal").onchange = () => {
     taal = $("taal").value; bewaar("taal", taal);
-    vertaal(); $("stand").textContent = t(standNu); tikSlaap(); tekenKnop(); tekenSpeler(); tekenLijst();
+    vertaal(); $("stand").textContent = t(standNu, { n: eldersNaam }); tikSlaap(); tekenKnop(); tekenSpeler(); tekenLijst();
   };
   vertaal();
 
@@ -587,7 +648,7 @@
   if (tab === "fav") reeks = favorieten;
   if (zender) { if (!reeks.some((z) => z.id === zender.id) && window.ZENDERS.some((z) => z.id === zender.id)) reeks = window.ZENDERS; stand("laatst"); }
   else { zender = reeks[0]; stand("klaar"); }
-  tekenSpeler();
+  tekenSpeler(); tekenApparaten();
   tekenBand(); tekenLijst(); tekenKnop(); tikSlaap();
   if (standNu === "klaar" && tab === "nl" && landNu !== "NL") tekenLand(true);
 })();
