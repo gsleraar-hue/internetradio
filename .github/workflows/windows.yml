@@ -1,0 +1,29 @@
+# Bouwt en test de Windows-versie. Met de hand: gh workflow run windows.yml; daarna het bestand uit het artifact bij de release zetten.
+name: Windows
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bouw:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx install-electron || node node_modules/electron/install.js
+      - run: npm run bouw
+      - name: Programma starten, zenders afspelen en tekst laten scrollen
+        run: node test-app.mjs installatie/win-unpacked/Radio.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Radio-windows
+          path: |
+            installatie/*.exe
+            installatie/*.blockmap
+            installatie/latest.yml
+            installatie/win-unpacked/resources/app.asar
+            proef.png

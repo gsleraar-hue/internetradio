@@ -21,6 +21,15 @@ try {
     console.log(r); if (r.tijd > 1) goed++;
   }
   fs.writeFileSync("proef.png", Buffer.from((await doe("Page.captureScreenshot")).data, "base64"));
-  console.log(goed + " van 4 zenders spelen"); if (goed >= 2) code = 0;
+  console.log(goed + " van 4 zenders spelen");
+  // Lange infotekst: loopt vanzelf naar het eind, in stapjes kleiner dan een pixel, en gaat dan terug naar het begin.
+  await doe("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "no-preference" }] });
+  await js(`speel.click()`); await wacht(3000);
+  await js(`(() => { const s = document.createElement("span"); s.textContent = "Dit is een lange zin om het scrollen te proberen. ".repeat(9); document.body.classList.add("feiten"); feit.hidden = false; feittekst.replaceChildren(s); })()`);
+  const plek = `-new DOMMatrix(getComputedStyle(feittekst.firstChild).transform).m42`, rest = await js(`feittekst.firstChild.offsetHeight - feittekst.clientHeight`), loop = [];
+  for (let i = 0; i < 60; i++) { await wacht(1000); loop.push(+(+(await js(plek))).toFixed(2)); if (Math.max(...loop) >= rest - 1 && loop.at(-1) < 1) break; }
+  const top = loop.indexOf(Math.max(...loop)), scrolt = rest > 10 && loop[top] >= rest - 1 && loop.at(-1) < 1 && loop.slice(1, top + 1).every((x, i) => x >= loop[i]) && loop.some((x) => x % 1);
+  console.log("tekst " + (scrolt ? "scrolt goed" : "scrolt NIET goed"), "ruimte " + rest, loop.join(" "));
+  if (goed >= 2 && scrolt) code = 0;
 } catch (e) { console.log("FOUT", e.message); }
 radio.kill(); process.exit(code);
