@@ -60,7 +60,7 @@
   }
 
   /* ---------- Gelijk volume ----------
-     Meet hoe hard het klinkt en stuurt langzaam bij naar één niveau: snel omlaag bij een harde reclame, rustig omhoog bij zacht geluid.
+     Meet hoe hard het klinkt en stuurt langzaam bij naar één niveau: omlaag bij een harde reclame, rustig omhoog bij zacht geluid.
      Alleen in het Windows-programma: een browser geeft het geluid van de meeste zenders niet vrij om te bewerken. */
   const DOEL = -18, MIN = -15, MAX = 9;   // dB
   let gelijk = !!window.radioApp && lees("gelijk", false), klank = null;
@@ -74,7 +74,7 @@
     bron.connect(vooruit).connect(regel).connect(rem).connect(aan).connect(uit).connect(ctx.destination);
     regel.connect(langs).connect(uit);   // schakelaar uit: buiten de begrenzer om
     const buf = new Float32Array(meter.fftSize);
-    klank = { ctx, regel, uit, aan, langs, kort: 0, lang: 0, db: 0, vers: true, n: 0 };
+    klank = { ctx, regel, uit, aan, langs, kort: 0, lang: 0, db: 0, n: 0, duur: 0, bezig: "" };
     let vorige = performance.now();
     setInterval(() => {
       const nu = performance.now(), dt = Math.min((nu - vorige) / 1000, 0.5); vorige = nu;
@@ -85,12 +85,20 @@
       if (p < 1e-5) return;   // stilte: niets bijstellen
       k.n += dt;
       const glijd = (oud, tijd) => oud + (p - oud) * (1 - Math.exp(-dt / Math.min(tijd, Math.max(k.n, dt))));
-      k.kort = glijd(k.kort, 0.4); k.lang = glijd(k.lang, k.kort < k.lang / 3 ? 1.2 : 3);   // plots veel zachter: sneller loslaten
-      const hard = 10 * Math.log10(Math.max(k.lang, k.kort / 2));
-      const wens = Math.min(MAX, Math.max(MIN, DOEL - hard));
-      if (k.vers) { if (k.n < 0.3) return; k.vers = false; k.db = wens; }
-      else if (wens < k.db) k.db += (wens - k.db) * (1 - Math.exp(-dt / 0.15));
-      else k.db = Math.min(wens, k.db + (wens - k.db > 5 ? 5 : 2) * dt);   // rustig omhoog, iets vlotter na een harde reclame
+      k.kort = glijd(k.kort, 1); k.lang = glijd(k.lang, 8);
+      const wens = (x) => Math.min(MAX, Math.max(MIN, DOEL - 10 * Math.log10(x)));
+      if (k.n < 3) { if (k.n < 0.3) return; k.db = wens(k.lang); }   // zender net aan: meteen op niveau
+      else {
+        // Muziek gaat zelf ook op en neer: alleen ingrijpen bij een groot verschil dat aanhoudt (reclame) of een blijvend ander niveau.
+        const misKort = wens(k.kort) - k.db, misLang = wens(k.lang) - k.db;
+        k.duur = misKort < -6 || misKort > 7 ? k.duur + dt : 0;
+        if (k.duur > (misKort < 0 ? 0.5 : 1.5)) k.bezig = "kort"; else if (!k.bezig && Math.abs(misLang) > 4.5) k.bezig = "lang";
+        if (k.bezig) {
+          const mis = k.bezig === "kort" ? misKort : misLang;
+          k.db += mis < 0 ? Math.max(mis, -15 * dt) : Math.min(mis, 5 * dt);
+          if (Math.abs(mis) < 0.7) { k.bezig = ""; k.lang = (k.lang + k.kort) / 2; }
+        }
+      }
       regel.gain.setTargetAtTime(10 ** (k.db / 20), ctx.currentTime, 0.04);
     }, 50);
   }
@@ -105,7 +113,7 @@
   function schakel() {
     const nu = klank.ctx.currentTime;
     klank.aan.gain.setTargetAtTime(gelijk ? 1 : 0, nu, 0.03); klank.langs.gain.setTargetAtTime(gelijk ? 0 : 1, nu, 0.03);
-    if (gelijk) { klank.n = klank.kort = klank.lang = 0; klank.vers = true; } else klank.regel.gain.setTargetAtTime(1, nu, 0.03);
+    if (gelijk) { klank.n = klank.kort = klank.lang = klank.duur = 0; klank.bezig = ""; } else klank.regel.gain.setTargetAtTime(1, nu, 0.03);
   }
   function tekenGelijk() { $("gelijk").setAttribute("aria-pressed", gelijk); }
   $("gelijk").hidden = !window.radioApp;
