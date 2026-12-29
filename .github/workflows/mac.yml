@@ -22,7 +22,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npx install-electron || node node_modules/electron/install.js
-      - run: npm run bouw-mac
+      - run: npm run bouw-mac || (sleep 20; rm -rf installatie; npm run bouw-mac)   # soms houdt de Mac het dmg-bestand even bezet
       - name: Handtekening en processors nakijken
         run: |
           codesign --verify --deep --strict --verbose=1 installatie/mac-universal/Radio.app
