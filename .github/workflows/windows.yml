@@ -17,6 +17,10 @@ jobs:
       - run: npm run bouw
       - name: Programma starten, zenders afspelen en tekst laten scrollen
         run: node test-app.mjs installatie/win-unpacked/Radio.exe
+      - name: Bijwerken vanaf de vorige uitgave, met een oude radio die traag sluit
+        timeout-minutes: 6
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: ./test-bijwerken.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -105,7 +105,7 @@ async function soortStream(url) {
 // Nieuwe versies: op GitHub kijken, op de achtergrond ophalen, installeren bij afsluiten of via de knop.
 // Op de Mac kan een programma zonder Apple-handtekening zichzelf niet vervangen: daar opent de knop de downloadpagina.
 const UITGAVEN = "gsleraar-hue/internetradio/releases/latest";
-function installeer() { if (!nieuw) return; if (MAC) return void shell.openExternal("https://github.com/" + UITGAVEN); afsluiten = true; autoUpdater.quitAndInstall(true, true); }
+function installeer() { if (!nieuw) return; if (MAC) return void shell.openExternal("https://github.com/" + UITGAVEN); afsluiten = true; autoUpdater.quitAndInstall(false, true); }   // false: met zichtbaar venster
 function zoekUpdates() {
   if (!app.isPackaged) return;
   const meld = (versie) => { nieuw = versie; tekenVak(); if (venster) venster.webContents.send("update", nieuw); };
@@ -115,7 +115,7 @@ function zoekUpdates() {
       if (v.localeCompare(app.getVersion(), "en", { numeric: true }) > 0) meld(v);
     } catch { /* geen internet: later opnieuw */ }
   } : () => autoUpdater.checkForUpdates().catch(() => { /* geen internet: later opnieuw */ });
-  if (!MAC) { autoUpdater.on("error", () => {}); autoUpdater.on("update-downloaded", (i) => meld(i.version)); }
+  if (!MAC) { autoUpdater.autoInstallOnAppQuit = false; autoUpdater.on("error", () => {}); autoUpdater.on("update-downloaded", (i) => meld(i.version)); }
   setTimeout(kijk, 5000); setInterval(kijk, 6 * 3600 * 1000);
 }
 

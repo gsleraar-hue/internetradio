@@ -1,7 +1,7 @@
 {
   "name": "radio",
   "productName": "Radio",
-  "version": "1.8.4",
+  "version": "1.8.5",
   "description": "Internetradio",
   "author": "gsleraar-hue",
   "private": true,
@@ -42,6 +42,7 @@
       "artifactName": "Radio-mac-${version}.${ext}"
     },
     "nsis": {
+      "include": "bouw/sluiten.nsh",
       "oneClick": true,
       "perMachine": false,
       "artifactName": "Radio-installatie-${version}.exe"
