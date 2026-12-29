@@ -168,10 +168,14 @@
     if (zender) speel(zender);
   }
   // Terug naar deze computer
-  function hier() { elders = null; $("volume").value = lees("volume", 80); zetVolume(volume()); tekenApparaten(); tekenBeeld(); }
+  function hier() { elders = null; gedempt = false; $("volume").value = lees("volume", 80); zetVolume(volume()); tekenDemp(); tekenApparaten(); tekenBeeld(); }
   if (window.radioApp) window.radioApp.opUitzend((soort, waarde) => {
     if (!elders) return;
-    if (soort === "volume") { if (!slaapOm && !$("volume").matches(":active")) $("volume").value = waarde; }
+    if (soort === "volume") {
+      if (gedempt) { if (!waarde || Date.now() - dempOm < 2000) return; gedempt = false; }   // op het apparaat zelf weer harder gezet
+      if (!slaapOm && !$("volume").matches(":active")) $("volume").value = waarde;
+      tekenDemp();
+    }
     else if (soort === "einde") { if (wilSpelen) stop(); hier(); stand("nietMeer"); }
     else if (!wilSpelen) return;
     else if (waarde === "live") stand("live", true);
@@ -314,7 +318,7 @@
   }
   function zetFeit(f) {
     $("feit").hidden = !f; if (!f) return;
-    const p = $("feittekst"); p.lang = f.taal; p.textContent = f.zinnen.join(" "); p.scrollTop = 0;
+    const p = $("feittekst"); p.lang = f.taal; p.textContent = f.zinnen.join(" "); rolTerug(4);
     $("feitbron").textContent = t("meerOver", { n: f.over }); $("feitbron").href = f.url;
     const a = $("artiest"), i = a.firstChild;
     a.hidden = true; i.onload = null; i.removeAttribute("src");
@@ -336,6 +340,20 @@
   function meerTekst() { const p = $("feittekst"); p.classList.toggle("verder", p.scrollHeight - p.clientHeight - p.scrollTop > 3); }
   $("feittekst").addEventListener("scroll", meerTekst, { passive: true });
   new ResizeObserver(meerTekst).observe($("feittekst"));
+  // De tekst loopt vanzelf door in leestempo. De muis erop is pauze; wie zelf scrolt, houdt hem in de hand tot het volgende nummer.
+  const TEMPO = 14;   // letters per seconde
+  let rolPlek = 0, rolRust = 0, rolZelf = false, rolEind = false;
+  function rolTerug(rust) { rolPlek = 0; rolRust = rust; rolZelf = rolEind = false; $("feittekst").scrollTop = 0; }
+  setInterval(() => {
+    const p = $("feittekst"), rest = p.scrollHeight - p.clientHeight;
+    if (rolZelf || rest < 4 || document.hidden || rustig.matches || p.matches(":hover, :focus-visible")) return;
+    if (rolRust > 0) { rolRust -= 0.05; return; }
+    if (rolEind) { p.scrollTo({ top: 0, behavior: "smooth" }); rolPlek = 0; rolEind = false; rolRust = 20; return; }   // terug naar het begin en even rust
+    rolPlek = Math.min(rest, rolPlek + p.scrollHeight / p.textContent.length * TEMPO * 0.05);
+    p.scrollTop = rolPlek;
+    if (rolPlek >= rest) { rolEind = true; rolRust = 6; }
+  }, 50);
+  for (const e of ["wheel", "pointerdown", "keydown"]) $("feittekst").addEventListener(e, () => { rolZelf = true; }, { passive: true });
   document.fonts?.ready.then(() => { pasNaam(); meerTekst(); });
   function tekenFeitknop() { $("feitjes").setAttribute("aria-pressed", feitAan); document.body.classList.toggle("feiten", feitAan); }
   $("feitjes").onclick = () => { feitAan = !feitAan; bewaar("feitjes", feitAan); tekenFeitknop(); toonFeit(feitVan, true); };
@@ -599,9 +617,16 @@
   setInterval(() => { if (slaapOm) tikSlaap(); }, 1000);
 
   /* ---------- Bediening ---------- */
-  const volume = () => (+$("volume").value / 100) ** 2;   // gevoelsmatig gelijkmatig
+  let gedempt = false, dempOm = 0;
+  const volume = () => (gedempt ? 0 : (+$("volume").value / 100) ** 2);   // gevoelsmatig gelijkmatig
+  function tekenDemp() { const uit = gedempt || $("volume").value === "0"; $("demp").setAttribute("aria-pressed", uit); $("demp").title = t(uit ? "geluidAan" : "geluidUit"); $("demp").setAttribute("aria-label", t("geluidUit")); }
+  function demp() {
+    if (!gedempt && $("volume").value === "0") { $("volume").value = 30; $("volume").oninput(); return; }   // schuif stond al op nul
+    gedempt = !gedempt; dempOm = Date.now(); zetVolume(volume()); tekenDemp();
+  }
+  $("demp").onclick = demp;
   $("volume").value = lees("volume", 80); zetVolume(volume()); tekenGelijk(); tekenFeitknop();
-  $("volume").oninput = () => { zetVolume(volume()); if (!elders) bewaar("volume", +$("volume").value); };
+  $("volume").oninput = () => { gedempt = false; tekenDemp(); zetVolume(volume()); if (!elders) bewaar("volume", +$("volume").value); };
   $("speel").onclick = wissel; $("vorige").onclick = () => stap(-1); $("volgende").onclick = () => stap(1);
   $("ster").innerHTML = STER; $("ster").onclick = () => { wisselFav(zender); if (tab !== "gehoord") tekenLijst(); };
   const tabs = [...document.querySelectorAll("[data-tab]")];
@@ -612,6 +637,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, select")) return;
     if (e.key === " " && !e.target.closest("button, a")) { e.preventDefault(); wissel(); }
+    else if (e.key === "m" || e.key === "M") demp();
     else if (e.key === "ArrowRight") { e.preventDefault(); stap(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); stap(-1); }
   });
@@ -622,6 +648,7 @@
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
     document.querySelectorAll("[data-label]").forEach((e) => e.setAttribute("aria-label", t(e.dataset.label)));
     $("gelijk").title = t("gelijkUitleg"); $("gelijk").setAttribute("aria-label", t("gelijk"));
+    tekenDemp();
     $("uitzend").title = t("uitzendUitleg"); $("uitzend").setAttribute("aria-label", t("uitzend"));
     $("feitjes").title = t("feitjesUitleg"); $("feitjes").setAttribute("aria-label", t("feitjes"));
     if (feitVan) toonFeit(feitVan, true);

@@ -1,18 +1,18 @@
 # Bouwt de Mac-versie. Bij een nieuwe release (tag v...) komt het bestand vanzelf bij die release.
 name: Mac
 on:
-  # Met de hand: gh workflow run mac.yml -f tag=v1.8.0 -f machine=macos-15-intel (als er geen Apple-machine vrij is)
+  # Met de hand: gh workflow run mac.yml -f tag=v1.8.0 (macos-latest is een Apple-processor, maar daar is vaak een wachtrij)
   workflow_dispatch:
     inputs:
       tag: { description: "Release om het bestand bij te zetten (leeg: alleen testen)", default: "" }
-      machine: { description: "Soort Mac", default: "macos-latest" }
+      machine: { description: "Soort Mac", default: "macos-15-intel" }
   push:
     tags: ["v*"]
 permissions:
   contents: write
 jobs:
   bouw:
-    runs-on: ${{ inputs.machine || 'macos-latest' }}
+    runs-on: ${{ inputs.machine || 'macos-15-intel' }}
     env: { RELEASE: "${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}" }
     timeout-minutes: 30
     steps:
