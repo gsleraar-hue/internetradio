@@ -42,7 +42,7 @@
     clearTimeout(herstel);
     wilSpelen = true;
     stand(poging ? "opnieuw" : "verbinden");
-    sluitBeeld();
+    sluitBeeld(); klaarVoorKlank();
     if (kijkt && zender.beeld) startBeeld();
     else if (zender.hls) { leegmaken(); speelHls(zender.url, opnieuw); }
     else { audio.src = zender.url; gaSpelen(); }
@@ -58,6 +58,62 @@
       // andere fouten komen binnen via het error-event
     });
   }
+
+  /* ---------- Gelijk volume ----------
+     Meet hoe hard het klinkt en stuurt langzaam bij naar één niveau: snel omlaag bij een harde reclame, rustig omhoog bij zacht geluid.
+     Alleen in het Windows-programma: een browser geeft het geluid van de meeste zenders niet vrij om te bewerken. */
+  const DOEL = -18, MIN = -15, MAX = 9;   // dB
+  let gelijk = !!window.radioApp && lees("gelijk", false), klank = null;
+  function maakKlank() {
+    const ctx = new AudioContext(), bron = ctx.createMediaElementSource(audio);
+    const hoog = new BiquadFilterNode(ctx, { type: "highshelf", frequency: 1500, gain: 4 }), laag = new BiquadFilterNode(ctx, { type: "highpass", frequency: 38, Q: 0.5 });
+    const meter = new AnalyserNode(ctx, { fftSize: 4096 }), vooruit = new DelayNode(ctx, { delayTime: 0.1 });   // iets vooruit luisteren
+    const regel = ctx.createGain(), uit = ctx.createGain(), aan = ctx.createGain(), langs = ctx.createGain();
+    const rem = new DynamicsCompressorNode(ctx, { threshold: -6, knee: 4, ratio: 20, attack: 0.002, release: 0.15 });
+    bron.connect(hoog).connect(laag).connect(meter);
+    bron.connect(vooruit).connect(regel).connect(rem).connect(aan).connect(uit).connect(ctx.destination);
+    regel.connect(langs).connect(uit);   // schakelaar uit: buiten de begrenzer om
+    const buf = new Float32Array(meter.fftSize);
+    klank = { ctx, regel, uit, aan, langs, kort: 0, lang: 0, db: 0, vers: true, n: 0 };
+    let vorige = performance.now();
+    setInterval(() => {
+      const nu = performance.now(), dt = Math.min((nu - vorige) / 1000, 0.5); vorige = nu;
+      if (!gelijk || ctx.state !== "running") return;
+      meter.getFloatTimeDomainData(buf);
+      let som = 0; for (const x of buf) som += x * x;
+      const p = som / buf.length, k = klank;
+      if (p < 1e-5) return;   // stilte: niets bijstellen
+      k.n += dt;
+      const glijd = (oud, tijd) => oud + (p - oud) * (1 - Math.exp(-dt / Math.min(tijd, Math.max(k.n, dt))));
+      k.kort = glijd(k.kort, 0.4); k.lang = glijd(k.lang, k.kort < k.lang / 3 ? 1.2 : 3);   // plots veel zachter: sneller loslaten
+      const hard = 10 * Math.log10(Math.max(k.lang, k.kort / 2));
+      const wens = Math.min(MAX, Math.max(MIN, DOEL - hard));
+      if (k.vers) { if (k.n < 0.3) return; k.vers = false; k.db = wens; }
+      else if (wens < k.db) k.db += (wens - k.db) * (1 - Math.exp(-dt / 0.15));
+      else k.db = Math.min(wens, k.db + (wens - k.db > 5 ? 5 : 2) * dt);   // rustig omhoog, iets vlotter na een harde reclame
+      regel.gain.setTargetAtTime(10 ** (k.db / 20), ctx.currentTime, 0.04);
+    }, 50);
+  }
+  function zetVolume(v) {
+    if (klank) { audio.volume = 1; klank.uit.gain.setTargetAtTime(v, klank.ctx.currentTime, 0.02); } else audio.volume = v;
+  }
+  function klaarVoorKlank() {
+    if (gelijk && !klank) { audio.crossOrigin = "anonymous"; maakKlank(); zetVolume(volume()); }
+    if (!klank) return;
+    klank.ctx.resume(); schakel();
+  }
+  function schakel() {
+    const nu = klank.ctx.currentTime;
+    klank.aan.gain.setTargetAtTime(gelijk ? 1 : 0, nu, 0.03); klank.langs.gain.setTargetAtTime(gelijk ? 0 : 1, nu, 0.03);
+    if (gelijk) { klank.n = klank.kort = klank.lang = 0; klank.vers = true; } else klank.regel.gain.setTargetAtTime(1, nu, 0.03);
+  }
+  function tekenGelijk() { $("gelijk").setAttribute("aria-pressed", gelijk); }
+  $("gelijk").hidden = !window.radioApp;
+  $("gelijk").onclick = () => {
+    gelijk = !gelijk; bewaar("gelijk", gelijk); tekenGelijk();
+    if (!klank) { if (wilSpelen) { poging = 0; start(); } }   // eerste keer: stream opnieuw openen
+    else schakel();
+  };
 
   /* ---------- Beeld uit de studio ---------- */
   function sluitBeeld() { beurt++; if (hls) { hls.destroy(); hls = null; } }
@@ -114,6 +170,7 @@
     audio.pause(); audio.removeAttribute("src"); audio.load();   // live radio: verbinding echt sluiten
     if (titels) { titels.close(); titels = null; }
     $("titel").textContent = "";
+    if (klank) klank.ctx.suspend();
     stand("gestopt"); tekenKnop(); tekenBeeld(); zetMedia("");
   }
 
@@ -398,17 +455,17 @@
   $("slaap").onchange = (e) => { const m = +e.target.value; slaapOm = m ? Date.now() + m * 60000 : 0; tikSlaap(); };
   function tikSlaap() {
     const over = slaapOm - Date.now();
-    if (slaapOm && over <= 0) { slaapOm = 0; $("slaap").value = "0"; if (wilSpelen) { stop(); stand("slaapGestopt"); } audio.volume = volume(); }
-    else if (slaapOm && over < 20000) audio.volume = volume() * over / 20000;   // rustig wegdraaien
-    else audio.volume = volume();
+    if (slaapOm && over <= 0) { slaapOm = 0; $("slaap").value = "0"; if (wilSpelen) { stop(); stand("slaapGestopt"); } zetVolume(volume()); }
+    else if (slaapOm && over < 20000) zetVolume(volume() * over / 20000);   // rustig wegdraaien
+    else zetVolume(volume());
     $("slaaptekst").textContent = slaapOm ? t("stoptOver", { n: over > 60000 ? Math.ceil(over / 60000) + " min" : Math.ceil(over / 1000) + " s" }) : t("slaaptimer");
   }
   setInterval(() => { if (slaapOm) tikSlaap(); }, 1000);
 
   /* ---------- Bediening ---------- */
   const volume = () => (+$("volume").value / 100) ** 2;   // gevoelsmatig gelijkmatig
-  $("volume").value = lees("volume", 80); audio.volume = volume();
-  $("volume").oninput = () => { audio.volume = volume(); bewaar("volume", +$("volume").value); };
+  $("volume").value = lees("volume", 80); zetVolume(volume()); tekenGelijk();
+  $("volume").oninput = () => { zetVolume(volume()); bewaar("volume", +$("volume").value); };
   $("speel").onclick = wissel; $("vorige").onclick = () => stap(-1); $("volgende").onclick = () => stap(1);
   $("ster").innerHTML = STER; $("ster").onclick = () => { wisselFav(zender); if (tab !== "gehoord") tekenLijst(); };
   const tabs = [...document.querySelectorAll("[data-tab]")];
@@ -428,6 +485,7 @@
     document.documentElement.lang = taal;
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
     document.querySelectorAll("[data-label]").forEach((e) => e.setAttribute("aria-label", t(e.dataset.label)));
+    $("gelijk").title = t("gelijkUitleg"); $("gelijk").setAttribute("aria-label", t("gelijk"));
     document.querySelectorAll("[data-hint]").forEach((e) => { e.placeholder = t(e.dataset.hint); });
     $("tabnl").textContent = naamLand(landNu);
     $("taalcode").textContent = taal.toUpperCase();

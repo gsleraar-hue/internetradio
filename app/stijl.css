@@ -61,6 +61,11 @@ h1 { font-size: 46px; line-height: 1.12; font-weight: 600; letter-spacing: -.01e
 .volume input { flex: 1; min-width: 60px; max-width: 260px; height: 28px; margin: 0; appearance: none; background: linear-gradient(var(--lijn), var(--lijn)) center / 100% 4px no-repeat; cursor: pointer; }
 .volume input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--inkt); }
 .volume input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--inkt); }
+.volume:has(+ .gelijk:not([hidden])) { margin-right: -20px; }
+.gelijk { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid var(--lijn); border-radius: 8px; margin-right: auto; }
+.gelijk:hover { background: var(--vlak); }
+.gelijk svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.gelijk[aria-pressed=true] { background: var(--licht); border-color: var(--licht); color: var(--druk); }
 .slaap { display: flex; align-items: center; gap: 12px; color: var(--zacht); font-size: 15px; font-variant-numeric: tabular-nums; }
 select, input[type=search] { background: var(--diep); color: var(--inkt); border: 1px solid var(--lijn); border-radius: 8px; height: 44px; padding: 0 12px; }
 input::placeholder { color: var(--zacht); }
@@ -128,12 +133,13 @@ input::placeholder { color: var(--zacht); }
 /* Breed venster: inhoud niet eindeloos uitrekken, het glas wel */
 @media (min-width: 1160px) { :root { --rand: calc((100vw - 1096px) / 2); } }
 @media (max-width: 880px) {
+  .volume:has(+ .gelijk:not([hidden])) { margin-right: 0; }
   .knoppen { gap: 16px; }
   .volume input { min-width: 40px; }
   .kijk { padding: 0 12px 0 10px; }
   .volume span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
-@media (max-width: 760px) { .knoppen { gap: 10px; } .slaap { gap: 8px; } }
+@media (max-width: 760px) { .knoppen { gap: 10px; } .slaap { gap: 8px; min-width: 0; } #slaaptekst { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 @media (max-width: 680px) {
   :root { --rand: 18px; --stap: 104px; }
   .toestel { padding-top: 18px; }

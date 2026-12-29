@@ -29,6 +29,12 @@ function maakVenster() {
   venster.once("ready-to-show", () => venster.show());
   venster.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: "deny" }; });
   venster.webContents.on("will-navigate", (e, url) => { if (url !== START) e.preventDefault(); });
+  // Geluid van zenders vrijgeven om te bewerken (Gelijk volume); geldt alleen voor geluid en beeld, niet voor andere gegevens.
+  venster.webContents.session.webRequest.onHeadersReceived((d, klaar) => {
+    if (d.resourceType !== "media" || !d.responseHeaders) return klaar({});
+    const h = {}; for (const k in d.responseHeaders) if (!/^access-control-allow-(origin|credentials)$/i.test(k)) h[k] = d.responseHeaders[k];
+    klaar({ responseHeaders: { ...h, "Access-Control-Allow-Origin": ["*"] } });
+  });
   venster.webContents.session.setPermissionRequestHandler((w, soort, klaar) => klaar(soort === "fullscreen"));
   venster.on("close", (e) => {
     fs.writeFileSync(bestand(), JSON.stringify(venster.getNormalBounds()));

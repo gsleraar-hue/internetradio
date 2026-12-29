@@ -7,6 +7,7 @@ Internet radio for Windows, styled as an old tuner: drag the dial under the need
 - 21 Dutch stations, ten of them with live video from the studio
 - Popular stations for more than 50 countries: pick a country above the list
 - Search stations worldwide by name, country and genre
+- Even volume: a switch that evens out loud ads and quiet passages
 - Current song, list of songs you heard, favourites, sleep timer
 - Keeps playing near the clock when you close the window
 - Languages: Nederlands, English, Deutsch, Français, Español (globe icon, top right of the list)
