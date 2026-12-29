@@ -44,6 +44,7 @@
     stand(poging ? "opnieuw" : "verbinden");
     sluitBeeld();
     if (kijkt && zender.beeld) startBeeld();
+    else if (zender.hls) { leegmaken(); speelHls(zender.url, opnieuw); }
     else { audio.src = zender.url; gaSpelen(); }
     tekenBeeld();
     bewaak();
@@ -60,9 +61,10 @@
 
   /* ---------- Beeld uit de studio ---------- */
   function sluitBeeld() { beurt++; if (hls) { hls.destroy(); hls = null; } }
+  function leegmaken() { audio.removeAttribute("src"); audio.load(); }
   async function startBeeld() {
     const ik = beurt;
-    audio.removeAttribute("src"); audio.load();   // het geluid komt nu uit de videostream, dus gelijk met het beeld
+    leegmaken();   // het geluid komt nu uit de videostream, dus gelijk met het beeld
     let url = zender.beeld;
     if (url.startsWith("npo:")) {
       const site = url.slice(4);
@@ -70,13 +72,15 @@
       if (ik !== beurt) return;
     }
     if (!url) return zonderBeeld();
+    speelHls(url, () => (poging < 1 ? opnieuw() : zonderBeeld()));
+  }
+  function speelHls(url, bijFout) {
     const h = hls = new Hls({ capLevelToPlayerSize: true, backBufferLength: 30 });
     let hersteld = false;
     h.on(Hls.Events.ERROR, (e, d) => {
       if (!d.fatal || h !== hls) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !hersteld) { hersteld = true; h.recoverMediaError(); }
-      else if (poging < 1) opnieuw();
-      else zonderBeeld();
+      else bijFout();
     });
     h.on(Hls.Events.MANIFEST_PARSED, () => { if (h === hls) gaSpelen(); });
     h.loadSource(url); h.attachMedia(audio);
@@ -282,7 +286,8 @@
   function tekenLijst() {
     document.querySelectorAll("[data-tab]").forEach((b) => { const a = b.dataset.tab === tab; b.setAttribute("aria-selected", a); b.tabIndex = a ? 0 : -1; });
     $("zoekform").hidden = tab !== "zoek";
-    if (tab === "nl") toonZenders(window.ZENDERS);
+    $("landform").hidden = tab !== "nl";
+    if (tab === "nl") tekenLand();
     else if (tab === "fav") favorieten.length ? toonZenders(favorieten) : leeg("leegFav");
     else if (tab === "gehoord") tekenGehoord();
     else if (gevonden) tekenGevonden(); else zoek();
@@ -304,13 +309,53 @@
 
   /* ---------- Zoeken (Radio Browser, open zendergids) ---------- */
   const SERVERS = ["https://de1.api.radio-browser.info", "https://fi1.api.radio-browser.info", "https://all.api.radio-browser.info"];
-  const LANDEN = ["NL", "BE", "DE", "GB", "IE", "FR", "ES", "PT", "IT", "AT", "CH", "DK", "SE", "NO", "FI", "PL", "GR", "TR", "US", "CA", "BR", "AU", "ID", "SR", "JP", "ZA"];
+  const LANDEN = ["NL", "BE", "DE", "GB", "IE", "FR", "ES", "PT", "IT", "AT", "CH", "DK", "SE", "NO", "FI", "PL", "GR", "TR", "US", "CA", "BR", "AU", "ID", "SR", "JP", "ZA", "NZ", "MX", "AR", "CL", "CO", "PE", "LU", "CZ", "SK", "HU", "RO", "BG", "HR", "RS", "SI", "UA", "EE", "LV", "LT", "IS", "MA", "EG", "IL", "IN", "PH", "KR", "CW", "AW"];
   const GENRES = ["rock", "classic rock", "pop", "60s", "70s", "80s", "90s", "alternative", "metal", "blues", "jazz", "soul", "reggae", "country", "folk", "classical", "dance", "house", "ambient", "hip hop", "chanson", "news", "talk", "christmas"];
   function vulKeuzes() {
     const land = $("land").value, genre = $("genre").value;
-    $("land").replaceChildren(new Option(t("alleLanden"), ""), ...LANDEN.map((c) => [c, naamLand(c)]).sort((a, b) => a[1].localeCompare(b[1], taal)).map(([c, n]) => new Option(n, c)));
+    const landen = () => LANDEN.map((c) => [c, naamLand(c)]).sort((a, b) => a[1].localeCompare(b[1], taal)).map(([c, n]) => new Option(n, c));
+    $("land").replaceChildren(new Option(t("alleLanden"), ""), ...landen());
+    $("landkeuze").replaceChildren(...landen()); $("landkeuze").value = landNu;
     $("genre").replaceChildren(new Option(t("alleGenres"), ""), ...GENRES.map((w, i) => new Option(TALEN[taal].genres[i], w)));
     $("land").value = land; $("genre").value = genre;
+  }
+
+  /* De eerste lijst: Nederland is vast (zenders.js), van andere landen de populairste zenders uit de gids. */
+  const landLijst = { NL: window.ZENDERS };
+  const streek = (navigator.languages || []).map((l) => l.split("-")[1]).find((l) => LANDEN.includes(l));
+  let landNu = lees("land", null);
+  if (!LANDEN.includes(landNu)) landNu = zender || taal === "nl" ? "NL" : streek || { en: "GB", de: "DE", fr: "FR", es: "ES" }[taal];
+  // wisselZender: het land is net gekozen, dus de afstemschaal gaat mee zolang er niets speelt.
+  async function tekenLand(wisselZender) {
+    const land = landNu, nog = () => tab === "nl" && landNu === land;
+    if (!landLijst[land]) {
+      leeg("bezig");
+      try {
+        const namen = new Set();
+        const data = await haal("/json/stations/search?" + new URLSearchParams({ countrycode: land, hidebroken: "true", order: "clickcount", reverse: "true", limit: 150 }));
+        landLijst[land] = data.filter(speelbaar).map(naarZender).filter((z) => { const n = z.naam.toLowerCase().replace(/[^\p{L}\d]/gu, ""); return !namen.has(n) && namen.add(n); }).slice(0, 80);
+      } catch { if (nog()) gidsWeg(() => tekenLand(wisselZender)); return; }
+    }
+    if (!nog()) return;
+    const zenders = landLijst[land];
+    if (!zenders.length) return leeg("niets");
+    if (wisselZender && !wilSpelen) {
+      reeks = zenders;
+      if (!zenders.some((z) => z.id === zender.id)) { zender = zenders[0]; stand("klaar"); }
+      tekenSpeler(); tekenBand();
+    }
+    toonZenders(zenders);
+  }
+  $("landkeuze").onchange = () => { landNu = $("landkeuze").value; bewaar("land", landNu); $("tabnl").textContent = naamLand(landNu); lijst.scrollTop = 0; tekenLand(true); };
+
+  const speelbaar = (s) => /^https?:/.test(s.url_resolved) && !/FLV/i.test(s.codec);
+  function naarZender(s) {
+    const tags = s.tags.split(",").map((w) => w.trim()).filter(Boolean).slice(0, 2).join(", ");
+    return { id: s.stationuuid, naam: s.name.replace(/\s+/g, " ").trim() || t("naamloos"), tags, url: s.url_resolved, hls: !!s.hls, logo: /^https?:/.test(s.favicon) ? s.favicon : "", land: s.countrycode };
+  }
+  function gidsWeg(nogmaals) {
+    leeg("gidsWeg");
+    const b = el("button", "meer", t("nogmaals")); b.onclick = nogmaals; lijst.append(b);
   }
 
   let gevonden = null, meer = false, vraag = 0, wachtZoek = 0, plek = 0;
@@ -332,17 +377,11 @@
       const data = await haal("/json/stations/search?" + p);
       if (ik !== vraag) return;
       const al = verder ? gevonden : [], gezien = new Set(al.map((z) => z.url));
-      const nieuw = data.filter((s) => !s.hls && /^https?:/.test(s.url_resolved) && !/FLV/i.test(s.codec)).map((s) => {
-        const tags = s.tags.split(",").map((w) => w.trim()).filter(Boolean).slice(0, 2).join(", ");
-        return { id: s.stationuuid, naam: s.name.replace(/\s+/g, " ").trim() || t("naamloos"), tags, url: s.url_resolved, logo: /^https?:/.test(s.favicon) ? s.favicon : "", land: s.countrycode };
-      }).filter((z) => !gezien.has(z.url) && gezien.add(z.url));
+      const nieuw = data.filter(speelbaar).map(naarZender).filter((z) => !gezien.has(z.url) && gezien.add(z.url));
       gevonden = al.concat(nieuw); plek += PER; meer = data.length === PER;
       if (tab === "zoek") tekenGevonden();
     } catch {
-      if (ik === vraag && tab === "zoek") {
-        leeg("gidsWeg");
-        const b = el("button", "meer", t("nogmaals")); b.onclick = () => zoek(); lijst.append(b);
-      }
+      if (ik === vraag && tab === "zoek") gidsWeg(() => zoek());
     }
   }
   function tekenGevonden() {
@@ -390,7 +429,7 @@
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
     document.querySelectorAll("[data-label]").forEach((e) => e.setAttribute("aria-label", t(e.dataset.label)));
     document.querySelectorAll("[data-hint]").forEach((e) => { e.placeholder = t(e.dataset.hint); });
-    $("tabnl").textContent = naamLand("NL");
+    $("tabnl").textContent = naamLand(landNu);
     $("taalcode").textContent = taal.toUpperCase();
     vulKeuzes();
     if ($("update").dataset.versie) $("update").textContent = t("bijwerken", { v: $("update").dataset.versie });
@@ -412,5 +451,6 @@
   if (zender) { if (!reeks.some((z) => z.id === zender.id) && window.ZENDERS.some((z) => z.id === zender.id)) reeks = window.ZENDERS; stand("laatst"); }
   else { zender = reeks[0]; stand("klaar"); }
   tekenSpeler();
-  tekenBand(); tekenLijst(); tekenKnop();
+  tekenBand(); tekenLijst(); tekenKnop(); tikSlaap();
+  if (standNu === "klaar" && tab === "nl" && landNu !== "NL") tekenLand(true);
 })();

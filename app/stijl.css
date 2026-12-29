@@ -74,7 +74,7 @@ input::placeholder { color: var(--zacht); }
 .scherm { display: none; position: relative; background: #000; }
 .scherm video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
 .kijkt:not(.mini) .scherm { display: block; }
-.kijkt:not(.mini) :is(.balk, .zoek, #lijst) { display: none; }
+.kijkt:not(.mini) :is(.balk, .zoek, .landform, #lijst) { display: none; }
 .schermknoppen { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; opacity: 0; transition: opacity .2s; }
 .scherm:hover .schermknoppen, .schermknoppen:focus-within { opacity: 1; }
 .schermknoppen button { height: 40px; padding: 0 14px; border-radius: 8px; background: #0a2421e6; }
@@ -82,6 +82,8 @@ input::placeholder { color: var(--zacht); }
 @media (hover: none) { .schermknoppen { opacity: 1; } }
 
 /* Lijsten */
+.landform { display: flex; align-items: center; gap: 12px; margin: 10px var(--rand) 4px; color: var(--zacht); font-size: 15px; }
+.landform select { width: 220px; }
 .balk { display: flex; align-items: center; gap: 20px; margin: 14px var(--rand) 8px; border-bottom: 1px solid var(--lijn); }
 .tabs { flex: 1; min-width: 0; display: flex; gap: 30px; overflow-x: auto; scrollbar-width: none; }
 .tabs button { padding: 10px 0 11px; font-size: 18px; color: var(--zacht); border-bottom: 3px solid transparent; white-space: nowrap; }
