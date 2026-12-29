@@ -214,7 +214,7 @@
 
   /* ---------- Hoes en feitje bij het nummer (feiten.js) ---------- */
   let feitAan = lees("feitjes", true), feitVan = "", feitStop = null, feitKlok = 0;
-  const feitCache = new Map(lees("feitcache", []));   // onthouden: radiozenders herhalen veel, zo hoeft Wikipedia maar één keer bevraagd
+  const feitCache = new Map(lees("feiten", []));   // onthouden: radiozenders herhalen veel, zo hoeft Wikipedia maar één keer bevraagd
   function toonFeit(nummer, nogmaals) {
     if (!nummer) clearTimeout(hoesKlok);
     if (nummer === feitVan && !nogmaals) return;
@@ -238,7 +238,7 @@
       try {
         const f = await window.zoekFeit(nummer, taal, stop.signal);
         feitCache.set(sleutel, f); if (feitCache.size > 300) feitCache.delete(feitCache.keys().next().value);
-        bewaar("feitcache", [...feitCache]);
+        bewaar("feiten", [...feitCache]);
         if (feitStop === stop && feitVan === nummer) zetFeit(f);
       } catch { if (feitStop === stop && feitVan === nummer && keer < 1) feitKlok = setTimeout(zoek, 45000, keer + 1); }   // te druk of geen internet: nog één keer
       finally { clearTimeout(klok); }
@@ -256,9 +256,37 @@
   }
   function zetFeit(f) {
     $("feit").hidden = !f; if (!f) return;
-    $("feittekst").textContent = f.tekst; $("feittekst").lang = f.taal; $("feit").title = f.tekst;
+    feitNu = f; $("feittekst").lang = f.taal; $("feit").title = f.zinnen.join(" ");
     $("feitbron").textContent = t("meerOver", { n: f.over }); $("feitbron").href = f.url;
+    const a = $("artiest"), i = a.firstChild;
+    a.hidden = true; i.onload = null; i.removeAttribute("src");
+    if (f.foto) {
+      a.href = f.wieUrl; a.title = f.wie; a.setAttribute("aria-label", t("meerOver", { n: f.wie }));
+      i.onload = () => { a.hidden = false; pasFeit(); }; i.src = f.foto;   // pas tonen als hij binnen is
+    }
+    pasFeit();
   }
+  // Alleen hele zinnen tonen die passen: eerst iets kleinere letters, dan een zin minder.
+  // Zendernaam: lange namen iets kleiner in plaats van afgekapt.
+  function pasNaam() {
+    const h = $("naam"); h.style.fontSize = "";
+    if (h.scrollWidth > h.clientWidth && h.clientWidth) h.style.fontSize = Math.max(18, Math.floor(parseFloat(getComputedStyle(h).fontSize) * h.clientWidth / h.scrollWidth * 0.985)) + "px";
+  }
+  new ResizeObserver(pasNaam).observe(document.querySelector(".nu-tekst"));
+  let feitNu = null;
+  function pasFeit() {
+    if (!feitNu || $("feit").hidden) return;
+    const p = $("feittekst"), past = () => p.scrollHeight <= p.clientHeight + 1;
+    $("feit").classList.remove("zonder");
+    for (let n = feitNu.zinnen.length; n > 0; n--) {
+      p.textContent = feitNu.zinnen.slice(0, n).join(" ");
+      for (const maat of n > 1 ? ["", "klein"] : ["", "klein", "mini"]) { p.className = maat; if (past()) return; }   // één lange zin: nog kleiner, met een regel extra
+    }
+    $("feit").classList.add("zonder");   // laatste redmiddel: de foto maakt plaats voor de tekst
+  }
+  let feitBreed = 0;
+  new ResizeObserver(() => { const b = innerWidth + "|" + document.querySelector(".nu").clientWidth + document.body.className; if (b !== feitBreed) { feitBreed = b; pasFeit(); } }).observe($("feittekst").parentNode);
+  document.fonts?.ready.then(() => { pasNaam(); pasFeit(); });
   function tekenFeitknop() { $("feitjes").setAttribute("aria-pressed", feitAan); document.body.classList.toggle("feiten", feitAan); }
   $("feitjes").onclick = () => { feitAan = !feitAan; bewaar("feitjes", feitAan); tekenFeitknop(); toonFeit(feitVan, true); };
 
@@ -266,7 +294,7 @@
     let nummer = (ruw || "").replace(/\s+/g, " ").trim();
     // "NPO Radio 1 - Programma - EO" → zendernaam vooraan is dubbelop
     if (nummer.toLowerCase().startsWith(z.naam.toLowerCase() + " - ")) nummer = nummer.slice(z.naam.length + 3);
-    if (nummer.toLowerCase() === z.naam.toLowerCase() || !/\p{L}{2}/u.test(nummer) || /^commercial[-_ ]?(in|uit|out|break)?$/i.test(nummer)) nummer = "";
+    if (nummer.toLowerCase() === z.naam.toLowerCase() || !/\p{L}{2}/u.test(nummer) || /^(commercial|ad|reclame)s?[-_ ]?(in|uit|out|break)?$/i.test(nummer)) nummer = "";
     $("titel").textContent = nummer; toonFeit(nummer);
     zetMedia(nummer);
     if (!nummer || (gehoord[0] && gehoord[0].t === nummer && gehoord[0].z === z.naam)) return;
@@ -302,7 +330,7 @@
     if (!zender) return;
     tekenBeeld();
     if ($("naam").textContent !== zender.naam || !$("beeld").firstChild) { $("beeld").replaceChildren(maakLogo(zender)); hoes = null; $("beeld").classList.remove("met-hoes"); }
-    $("naam").textContent = zender.naam;
+    if ($("naam").textContent !== zender.naam) { $("naam").textContent = zender.naam; pasNaam(); }
     const s = $("ster"), f = isFav(zender);
     s.hidden = false; s.setAttribute("aria-pressed", f);
     s.setAttribute("aria-label", t(f ? "favUit" : "favAan", { z: zender.naam }));
@@ -561,6 +589,7 @@
   vertaal();
 
   /* ---------- Nieuwe versie (alleen Windows-programma) ---------- */
+  localStorage.removeItem("radio.feitcache");   // oude vorm uit 1.5.0
   if (window.radioApp) window.radioApp.opUpdate((versie) => { $("update").hidden = false; $("update").dataset.versie = versie; $("update").textContent = t("bijwerken", { v: versie }); });
   $("update").onclick = () => window.radioApp.installeer();
 

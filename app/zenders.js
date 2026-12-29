@@ -13,7 +13,7 @@ window.ZENDERS = [
   ["joe", "JOE", "Classics", "https://stream.joe.nl/joe/mp3", "https://joe.nl/favicon.ico"],
   ["veronica", "Radio Veronica", "Rock en classics", "https://playerservices.streamtheworld.com/api/livestream-redirect/VERONICA.mp3", "https://www.radioveronica.nl/veronica/favicon.ico"],
   ["kink", "KINK", "Alternatief", "https://playerservices.streamtheworld.com/api/livestream-redirect/KINK.mp3", "https://kink.nl/static/apple-touch-icon.png"],
-  ["arrow", "Arrow Classic Rock", "Classic rock", "https://stream.gal.io/arrow", "https://www.arrow.nl/wp-content/themes/bones-master/library/images/apple-touch-icon.png"],
+  ["arrow", "Arrow Classic Rock", "Classic rock", "https://stream.gal.io/arrow", "https://www.arrow.nl/images/arrow-logo.png"],
   ["100nl", "100% NL", "Nederlandstalig", "https://stream.100p.nl/100pctnl.mp3", "https://www.100p.nl/favicon.ico"],
   ["slam", "SLAM!", "Dance", "https://stream.slam.nl/slam", "https://www.slam.nl/favicon.ico"],
   ["sublime", "Sublime", "Soul, funk en jazz", "https://playerservices.streamtheworld.com/api/livestream-redirect/SUBLIME.mp3", "https://www.sublime.nl/favicon.ico"],

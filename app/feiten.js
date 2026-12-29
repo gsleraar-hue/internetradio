@@ -2,7 +2,7 @@
    Alleen als het zeker klopt. Bij het feitje: het artikel moet over het nummer of de artiest gaan én de ander noemen. Anders niets. */
 (() => {
   const NUMMER = /\b(nummer|single|lied|liedje|song|hit|titel|musiktitel|chanson|canci[oó]n|sencillo|tema|kerstnummer|ballad|ballade|instrumental)\b/i;
-  const ARTIEST = /\b(zanger|zangeres|singer|band|\p{L}*groep|\p{L}*band|duo|zangduo|trio|rapper|muzikant|musician|musicus|songwriter|liedjesschrijver|sänger(in)?|\p{L}*musiker(in)?|musikgruppe|musikprojekt|chanteu(r|se)|groupe|musicien(ne)?|cantante|banda|grupo|dúo|m[uú]sico|cantautora?|dj|producer|producent|muziekproject|girl group|boy band|orkest|orchestra)\b/iu;
+  const ARTIEST = /\b(zanger|zangeres|singer|band|\p{L}*groep|\p{L}*band|duo|zangduo|trio|rapper|muzikant|musician|musicus|songwriter|liedjesschrijver|sänger(in)?|\p{L}*musiker(in)?|musikgruppe|musikprojekt|chanteu(r|se)|groupe|musicien(ne)?|cantante|banda|grupo|dúo|m[uú]sico|cantautora?|dj|producer|producent|muziekproject|group|artiest|recording artist|orkest|orchestra)\b/iu;
   const GEEN = /\b(album|film|studioalbum|soundtrack|musical|boek|roman|televisie\p{L}*|television|serie|series|radio-?dj|diskjockey|presentator|presentatrice|presenter|radioprogramma|radiozender|radio station)\b/iu;
   const plat = (s) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/&|\+/g, " en ").replace(/\b(and|und|et|y)\b/g, "en").replace(/^the /, "").replace(/[^\p{L}\d]+/gu, "");
   const kaal = (s) => s.replace(/[([][^)\]]*[)\]]/g, " ").replace(/\s(ft|feat|featuring|met|with|vs)\b\.?.*$/i, "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
@@ -13,14 +13,32 @@
     return d.length === 2 && d.every((x) => plat(x).length > 1) ? d : null;
   }
 
-  async function haalArtikelen(taal, a, b, signaal) {
+  async function haal(taal, wat, signaal) {
     const r = await fetch(`https://${taal}.wikipedia.org/w/api.php?` + new URLSearchParams({
-      action: "query", format: "json", formatversion: 2, origin: "*", redirects: 1,
-      generator: "search", gsrsearch: `"${a}" "${b}"`, gsrlimit: 12, gsrnamespace: 0,
-      prop: "extracts|info|pageprops", exintro: 1, explaintext: 1, exlimit: 12, inprop: "url", ppprop: "disambiguation"
-    }), { signal: signaal, headers: { "Api-User-Agent": "InternetRadio/1.5" } });   // Wikipedia vraagt programma's zich te melden
+      action: "query", format: "json", formatversion: 2, origin: "*", redirects: 1, ...wat,
+      prop: "extracts|info|pageprops|pageimages", exintro: 1, explaintext: 1, exlimit: 12, inprop: "url", ppprop: "disambiguation", piprop: "thumbnail", pithumbsize: 330, pilimit: 12
+    }), { signal: signaal, headers: { "Api-User-Agent": "InternetRadio/1.6" } });   // Wikipedia vraagt programma's zich te melden
     if (!r.ok) throw new Error(r.status);
     return ((await r.json()).query?.pages || []).filter((p) => p.extract && !p.pageprops);
+  }
+  const haalArtikelen = (taal, a, b, signaal) => haal(taal, { generator: "search", gsrsearch: `"${a}" "${b}"`, gsrlimit: 12, gsrnamespace: 0 }, signaal);
+
+  // Foto: alleen van het artikel over precies deze artiest. Bestaan er twee muzikanten met die naam, dan geen foto.
+  const SOORTEN = { nl: ["band", "zanger", "zangeres", "groep", "rapper"], en: ["band", "singer", "musician", "group", "rapper"], de: ["Band", "Sänger", "Sängerin", "Musiker"], fr: ["groupe", "chanteur", "chanteuse", "musicien"], es: ["banda", "cantante", "grupo", "músico"] };
+  const naam = (p) => p.title.replace(/\s*\([^)]*\)$/, "");
+  const heet = (p, deel) => plat(naam(p)) === plat(deel) || plat(naam(p)) === plat(eerste(deel));
+  function foto(paginas, artiest) {
+    const wie = paginas.filter((p) => soort(p) === "artiest" && heet(p, artiest));
+    const bron = wie.length === 1 && wie[0].thumbnail?.source;
+    return bron && !/\.svg|logo/i.test(bron) ? { foto: bron, wie: naam(wie[0]), wieUrl: wie[0].fullurl } : null;
+  }
+  async function zoekFoto(talen, artiest, tekst, signaal) {
+    const kort = eerste(artiest), i = tekst.toLowerCase().indexOf(kort.toLowerCase()), zoals = i < 0 ? kort : tekst.slice(i, i + kort.length);   // schrijfwijze van Wikipedia, niet "TAKE THAT"
+    for (const l of talen) {
+      const f = foto(await haal(l, { titles: [zoals, ...SOORTEN[l].map((x) => `${zoals} (${x})`)].join("|") }, signaal), artiest);
+      if (f) return f;
+    }
+    return null;
   }
 
   // Wat is het volgens de eerste zin? Het eerste soortwoord telt: "is een single van het album" is een nummer, geen album.
@@ -39,9 +57,9 @@
       const z = segment.trim(), vorige = zinnen.at(-1);
       if (vorige && /(\b\p{L}|\b(nr|no|St|Mr|Dr|feat|ft|ca|o\.a|m\.n))\.$/u.test(vorige)) zinnen[zinnen.length - 1] += " " + z; else if (z) zinnen.push(z);
     }
-    let uit = zinnen[0] || "";
-    for (const z of zinnen.slice(1)) { if ((uit + " " + z).length > 230) break; uit += " " + z; }
-    return uit;
+    let n = 1;
+    while (n < zinnen.length && zinnen.slice(0, n + 1).join(" ").length <= 230) n++;
+    return zinnen.slice(0, n);
   }
 
   // Geeft het adres van de hoes, of null. Eigen single of album van de artiest gaat voor een verzamelaar, en de oudste uitgave voor latere.
@@ -59,19 +77,27 @@
     return treffers[0] ? treffers[0].artworkUrl100.replace(/100x100bb/, "400x400bb") : null;
   };
 
-  // Geeft { over, tekst, url, taal } of null.
+  // Geeft { over, zinnen, url, taal, foto?, wie?, wieUrl? } of null.
   window.zoekFeit = async (titel, taal, signaal) => {
     const d = delen(titel); if (!d) return null;
-    const artiesten = [];
-    for (const l of taal === "en" ? ["en"] : [taal, "en"]) {
+    const talen = taal === "en" ? ["en"] : [taal, "en"], artiesten = [], alles = [];
+    for (const l of talen) {
       const paginas = await haalArtikelen(l, eerste(d[0]), eerste(d[1]), signaal);
-      const past = (p, deel) => { const k = plat(p.title.replace(/\s*\([^)]*\)$/, "")); return k === plat(deel) || k === plat(eerste(deel)); };
-      const maak = (p) => ({ over: p.title.replace(/\s*\([^)]*\)$/, ""), tekst: kort(p.extract, l), url: p.fullurl, taal: l });
-      const nummers = paginas.filter((p) => soort(p) === "nummer" && [[0, 1], [1, 0]].some(([i, j]) => past(p, d[i]) && plat(p.extract).includes(plat(eerste(d[j])))));
-      if (nummers.length === 1) { const f = maak(nummers[0]); if (f.tekst.length >= 80) return f; }
-      const wie = paginas.filter((p) => soort(p) === "artiest" && (past(p, d[0]) || past(p, d[1])));
-      if (wie.length === 1) artiesten.push(maak(wie[0]));
+      alles.push(paginas);
+      const maak = (p) => ({ over: naam(p), zinnen: kort(p.extract, l), url: p.fullurl, taal: l });
+      const nummers = paginas.map((p) => ({ p, i: soort(p) !== "nummer" ? -1 : [0, 1].findIndex((i) => heet(p, d[i]) && plat(p.extract).includes(plat(eerste(d[1 - i])))) })).filter((x) => x.i >= 0);
+      if (nummers.length === 1) {
+        const f = maak(nummers[0].p), artiest = d[1 - nummers[0].i];
+        if (f.zinnen.join(" ").length >= 80) {
+          let beeld = alles.map((x) => foto(x, artiest)).find(Boolean) || null;
+          if (!beeld) try { beeld = await zoekFoto(talen, artiest, nummers[0].p.extract, signaal); } catch { /* feitje zonder foto */ }
+          return { ...f, ...beeld };
+        }
+      }
+      const wie = paginas.filter((p) => soort(p) === "artiest" && (heet(p, d[0]) || heet(p, d[1])));
+      if (wie.length === 1) artiesten.push({ ...maak(wie[0]), ...foto(paginas, naam(wie[0])) });
     }
-    return artiesten.find((f) => f.tekst.length >= 60) || null;
+    const f = artiesten.find((x) => x.zinnen.join(" ").length >= 60);
+    return f ? { ...artiesten.find((x) => x.foto && plat(x.over) === plat(f.over)), ...f } : null;
   };
 })();
