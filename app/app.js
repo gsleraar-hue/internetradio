@@ -33,7 +33,7 @@
     const anders = !zender || zender.id !== z.id;
     zender = z; bewaar("laatste", z);
     poging = 0; melding = "";
-    if (anders) $("titel").textContent = "";
+    if (anders) $("titel").textContent = ""; toonFeit("");
     start();
     tekenSpeler(); tekenBand(); markeer();
   }
@@ -177,7 +177,7 @@
     clearTimeout(herstel); clearTimeout(wacht);
     audio.pause(); audio.removeAttribute("src"); audio.load();   // live radio: verbinding echt sluiten
     if (titels) { titels.close(); titels = null; }
-    $("titel").textContent = "";
+    $("titel").textContent = ""; toonFeit("");
     if (klank) klank.ctx.suspend();
     stand("gestopt"); tekenKnop(); tekenBeeld(); zetMedia("");
   }
@@ -212,12 +212,62 @@
     es.addEventListener("einde", () => es.close());
   }
 
+  /* ---------- Hoes en feitje bij het nummer (feiten.js) ---------- */
+  let feitAan = lees("feitjes", true), feitVan = "", feitStop = null, feitKlok = 0;
+  const feitCache = new Map(lees("feitcache", []));   // onthouden: radiozenders herhalen veel, zo hoeft Wikipedia maar één keer bevraagd
+  function toonFeit(nummer, nogmaals) {
+    if (!nummer) clearTimeout(hoesKlok);
+    if (nummer === feitVan && !nogmaals) return;
+    feitVan = nummer; clearTimeout(feitKlok); if (feitStop) feitStop.abort();
+    $("feit").hidden = true; if (!nogmaals || !feitAan) zetHoes(null);
+    if (!nummer || !feitAan) return;
+    clearTimeout(hoesKlok);
+    if (hoesCache.has(nummer)) zetHoes(hoesCache.get(nummer));
+    else hoesKlok = setTimeout(async () => {
+      try {
+        const h = await window.zoekHoes(nummer, AbortSignal.timeout(10000));
+        if (h) await new Promise((goed, mis) => { const i = new Image(); i.onload = goed; i.onerror = mis; i.src = h; });   // pas tonen als hij binnen is
+        hoesCache.set(nummer, h); if (hoesCache.size > 200) hoesCache.delete(hoesCache.keys().next().value);
+        if (feitVan === nummer && feitAan) zetHoes(h);
+      } catch { /* geen hoes: zenderlogo blijft staan */ }
+    }, 1500);
+    const sleutel = taal + "|" + nummer;
+    if (feitCache.has(sleutel)) return zetFeit(feitCache.get(sleutel));
+    const zoek = async (keer) => {
+      const stop = feitStop = new AbortController(), klok = setTimeout(() => stop.abort(), 10000);
+      try {
+        const f = await window.zoekFeit(nummer, taal, stop.signal);
+        feitCache.set(sleutel, f); if (feitCache.size > 300) feitCache.delete(feitCache.keys().next().value);
+        bewaar("feitcache", [...feitCache]);
+        if (feitStop === stop && feitVan === nummer) zetFeit(f);
+      } catch { if (feitStop === stop && feitVan === nummer && keer < 1) feitKlok = setTimeout(zoek, 45000, keer + 1); }   // te druk of geen internet: nog één keer
+      finally { clearTimeout(klok); }
+    };
+    feitKlok = setTimeout(zoek, 2500, 0);   // even wachten: wie langs zenders draait, hoeft niets op te zoeken
+  }
+  let hoes = null, hoesKlok = 0;
+  const hoesCache = new Map();
+  function zetHoes(h) {
+    if (h === hoes) return;
+    hoes = h; $("beeld").classList.toggle("met-hoes", !!h);
+    $("beeld").querySelector(".hoes")?.remove();
+    if (h) { const i = el("img", "hoes"); i.src = h; i.alt = ""; $("beeld").prepend(i); }
+    zetMedia($("titel").textContent);
+  }
+  function zetFeit(f) {
+    $("feit").hidden = !f; if (!f) return;
+    $("feittekst").textContent = f.tekst; $("feittekst").lang = f.taal; $("feit").title = f.tekst;
+    $("feitbron").textContent = t("meerOver", { n: f.over }); $("feitbron").href = f.url;
+  }
+  function tekenFeitknop() { $("feitjes").setAttribute("aria-pressed", feitAan); document.body.classList.toggle("feiten", feitAan); }
+  $("feitjes").onclick = () => { feitAan = !feitAan; bewaar("feitjes", feitAan); tekenFeitknop(); toonFeit(feitVan, true); };
+
   function toonTitel(ruw, z) {
     let nummer = (ruw || "").replace(/\s+/g, " ").trim();
     // "NPO Radio 1 - Programma - EO" → zendernaam vooraan is dubbelop
     if (nummer.toLowerCase().startsWith(z.naam.toLowerCase() + " - ")) nummer = nummer.slice(z.naam.length + 3);
     if (nummer.toLowerCase() === z.naam.toLowerCase() || !/\p{L}{2}/u.test(nummer) || /^commercial[-_ ]?(in|uit|out|break)?$/i.test(nummer)) nummer = "";
-    $("titel").textContent = nummer;
+    $("titel").textContent = nummer; toonFeit(nummer);
     zetMedia(nummer);
     if (!nummer || (gehoord[0] && gehoord[0].t === nummer && gehoord[0].z === z.naam)) return;
     gehoord.unshift({ t: nummer, z: z.naam, om: Date.now() });
@@ -229,7 +279,7 @@
     document.title = !zender || !wilSpelen ? "Radio" : (nummer ? nummer + " | " : "") + zender.naam;
     if (window.radioApp && zender) window.radioApp.stand({ speelt: wilSpelen, zender: zender.naam, titel: nummer, tekst: Object.fromEntries(["afspelen", "stoppen", "vorige", "volgende", "openen", "afsluiten", "speeltDoor", "speeltDoorUitleg", "bijwerken"].map((k) => [k, t(k)])) });
     if (!("mediaSession" in navigator) || !zender) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: nummer || zender.naam, artist: nummer ? zender.naam : soort(zender) });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: nummer || zender.naam, artist: nummer ? zender.naam : soort(zender), artwork: hoes ? [{ src: hoes, sizes: "400x400", type: "image/jpeg" }] : [] });
     navigator.mediaSession.playbackState = wilSpelen ? "playing" : "none";
   }
   function stap(n) {
@@ -251,7 +301,7 @@
   function tekenSpeler() {
     if (!zender) return;
     tekenBeeld();
-    if ($("naam").textContent !== zender.naam || !$("beeld").firstChild) $("beeld").replaceChildren(maakLogo(zender));
+    if ($("naam").textContent !== zender.naam || !$("beeld").firstChild) { $("beeld").replaceChildren(maakLogo(zender)); hoes = null; $("beeld").classList.remove("met-hoes"); }
     $("naam").textContent = zender.naam;
     const s = $("ster"), f = isFav(zender);
     s.hidden = false; s.setAttribute("aria-pressed", f);
@@ -472,7 +522,7 @@
 
   /* ---------- Bediening ---------- */
   const volume = () => (+$("volume").value / 100) ** 2;   // gevoelsmatig gelijkmatig
-  $("volume").value = lees("volume", 80); zetVolume(volume()); tekenGelijk();
+  $("volume").value = lees("volume", 80); zetVolume(volume()); tekenGelijk(); tekenFeitknop();
   $("volume").oninput = () => { zetVolume(volume()); bewaar("volume", +$("volume").value); };
   $("speel").onclick = wissel; $("vorige").onclick = () => stap(-1); $("volgende").onclick = () => stap(1);
   $("ster").innerHTML = STER; $("ster").onclick = () => { wisselFav(zender); if (tab !== "gehoord") tekenLijst(); };
@@ -494,6 +544,8 @@
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
     document.querySelectorAll("[data-label]").forEach((e) => e.setAttribute("aria-label", t(e.dataset.label)));
     $("gelijk").title = t("gelijkUitleg"); $("gelijk").setAttribute("aria-label", t("gelijk"));
+    $("feitjes").title = t("feitjesUitleg"); $("feitjes").setAttribute("aria-label", t("feitjes"));
+    if (feitVan) toonFeit(feitVan, true);
     document.querySelectorAll("[data-hint]").forEach((e) => { e.placeholder = t(e.dataset.hint); });
     $("tabnl").textContent = naamLand(landNu);
     $("taalcode").textContent = taal.toUpperCase();

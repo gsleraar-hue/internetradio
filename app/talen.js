@@ -16,6 +16,7 @@ window.TALEN = {
     openen: "Venster openen", afsluiten: "Afsluiten", speeltDoor: "De radio speelt door", speeltDoorUitleg: "Je vindt hem rechtsonder bij de klok. Rechtsklik op het icoon om te stoppen of af te sluiten.",
     bijwerken: "Bijwerken naar {v}",
     gelijk: "Gelijk volume", gelijkUitleg: "Gelijk volume: harde reclames zachter, zacht geluid iets harder",
+    meerOver: "Meer over {n} op Wikipedia", feitjes: "Hoezen en feitjes", feitjesUitleg: "Hoezen en feitjes bij nummers aan of uit (bron: iTunes en Wikipedia)",
     genres: ["Rock", "Classic rock", "Pop", "Jaren 60", "Jaren 70", "Jaren 80", "Jaren 90", "Alternatief", "Metal", "Blues", "Jazz", "Soul", "Reggae", "Country", "Folk", "Klassiek", "Dance", "House", "Ambient", "Hiphop", "Chansons", "Nieuws", "Praatradio", "Kerst"],
     soorten: {}
   },
@@ -34,6 +35,7 @@ window.TALEN = {
     openen: "Open window", afsluiten: "Quit", speeltDoor: "The radio keeps playing", speeltDoorUitleg: "You'll find it near the clock. Right-click the icon to stop or quit.",
     bijwerken: "Update to {v}",
     gelijk: "Even volume", gelijkUitleg: "Even volume: turns loud ads down and quiet sound up a little",
+    meerOver: "More about {n} on Wikipedia", feitjes: "Covers and song facts", feitjesUitleg: "Covers and song facts on or off (source: iTunes and Wikipedia)",
     genres: ["Rock", "Classic rock", "Pop", "60s", "70s", "80s", "90s", "Alternative", "Metal", "Blues", "Jazz", "Soul", "Reggae", "Country", "Folk", "Classical", "Dance", "House", "Ambient", "Hip hop", "Chanson", "News", "Talk", "Christmas"],
     soorten: { "Nieuws en sport": "News and sport", "Pop en classics": "Pop and classics", "Pop en alternatief": "Pop and alternative", "Klassiek": "Classical", "Jaren 60 en 70": "60s and 70s", "Hits en dance": "Hits and dance", "Rock en classics": "Rock and classics", "Alternatief": "Alternative", "Nederlandstalig": "Dutch-language music", "Soul, funk en jazz": "Soul, funk and jazz", "Nieuws en economie": "News and business", "Regionaal, Overijssel": "Regional, Overijssel", "Regionaal, Twente": "Regional, Twente", "Regionaal, Brabant": "Regional, Brabant" }
   },
@@ -52,6 +54,7 @@ window.TALEN = {
     openen: "Fenster öffnen", afsluiten: "Beenden", speeltDoor: "Das Radio spielt weiter", speeltDoorUitleg: "Du findest es unten rechts bei der Uhr. Rechtsklick auf das Symbol, um es zu stoppen oder zu beenden.",
     bijwerken: "Auf {v} aktualisieren",
     gelijk: "Gleiche Lautstärke", gelijkUitleg: "Gleiche Lautstärke: laute Werbung leiser, leiser Ton etwas lauter",
+    meerOver: "Mehr über {n} bei Wikipedia", feitjes: "Cover und Fakten", feitjesUitleg: "Cover und Fakten zu Titeln an oder aus (Quelle: iTunes und Wikipedia)",
     genres: ["Rock", "Classic Rock", "Pop", "60er", "70er", "80er", "90er", "Alternative", "Metal", "Blues", "Jazz", "Soul", "Reggae", "Country", "Folk", "Klassik", "Dance", "House", "Ambient", "Hip-Hop", "Chanson", "Nachrichten", "Talk", "Weihnachten"],
     soorten: { "Nieuws en sport": "Nachrichten und Sport", "Pop en classics": "Pop und Klassiker", "Pop en alternatief": "Pop und Alternative", "Klassiek": "Klassik", "Jaren 60 en 70": "60er und 70er", "Hits en dance": "Hits und Dance", "Classics": "Klassiker", "Rock en classics": "Rock und Klassiker", "Alternatief": "Alternative", "Classic rock": "Classic Rock", "Nederlandstalig": "Niederländische Musik", "Soul, funk en jazz": "Soul, Funk und Jazz", "Nieuws en economie": "Nachrichten und Wirtschaft", "Regionaal, Overijssel": "Regional, Overijssel", "Regionaal, Twente": "Regional, Twente", "Regionaal, Brabant": "Regional, Brabant" }
   },
@@ -70,6 +73,7 @@ window.TALEN = {
     openen: "Ouvrir la fenêtre", afsluiten: "Quitter", speeltDoor: "La radio continue", speeltDoorUitleg: "Vous la trouverez près de l'horloge. Clic droit sur l'icône pour arrêter ou quitter.",
     bijwerken: "Passer à la version {v}",
     gelijk: "Volume égal", gelijkUitleg: "Volume égal : baisse les publicités trop fortes et monte un peu les sons faibles",
+    meerOver: "Plus sur {n} sur Wikipédia", feitjes: "Pochettes et infos", feitjesUitleg: "Pochettes et infos sur les titres : activer ou désactiver (source : iTunes et Wikipédia)",
     genres: ["Rock", "Rock classique", "Pop", "Années 60", "Années 70", "Années 80", "Années 90", "Alternatif", "Metal", "Blues", "Jazz", "Soul", "Reggae", "Country", "Folk", "Classique", "Dance", "House", "Ambient", "Hip-hop", "Chanson", "Infos", "Débats", "Noël"],
     soorten: { "Nieuws en sport": "Infos et sport", "Pop en classics": "Pop et classiques", "Pop en alternatief": "Pop et alternatif", "Klassiek": "Musique classique", "Jaren 60 en 70": "Années 60 et 70", "Hits en dance": "Hits et dance", "Classics": "Classiques de la pop", "Rock en classics": "Rock et classiques", "Alternatief": "Alternatif", "Classic rock": "Rock classique", "Nederlandstalig": "Chansons en néerlandais", "Soul, funk en jazz": "Soul, funk et jazz", "Nieuws en economie": "Infos et économie", "Indie": "Indé", "Regionaal, Overijssel": "Régional, Overijssel", "Regionaal, Twente": "Régional, Twente", "Regionaal, Brabant": "Régional, Brabant" }
   },
@@ -88,6 +92,7 @@ window.TALEN = {
     openen: "Abrir ventana", afsluiten: "Salir", speeltDoor: "La radio sigue sonando", speeltDoorUitleg: "La encontrarás junto al reloj. Haz clic derecho en el icono para detenerla o salir.",
     bijwerken: "Actualizar a {v}",
     gelijk: "Volumen uniforme", gelijkUitleg: "Volumen uniforme: baja los anuncios fuertes y sube un poco el sonido bajo",
+    meerOver: "Más sobre {n} en Wikipedia", feitjes: "Portadas y datos", feitjesUitleg: "Portadas y datos de canciones: activar o desactivar (fuente: iTunes y Wikipedia)",
     genres: ["Rock", "Rock clásico", "Pop", "Años 60", "Años 70", "Años 80", "Años 90", "Alternativa", "Metal", "Blues", "Jazz", "Soul", "Reggae", "Country", "Folk", "Clásica", "Dance", "House", "Ambient", "Hip hop", "Chanson", "Noticias", "Tertulia", "Navidad"],
     soorten: { "Nieuws en sport": "Noticias y deporte", "Pop en classics": "Pop y clásicos", "Pop en alternatief": "Pop y alternativa", "Klassiek": "Clásica", "Jaren 60 en 70": "Años 60 y 70", "Hits en dance": "Éxitos y dance", "Hits": "Éxitos", "Classics": "Clásicos del pop", "Rock en classics": "Rock y clásicos", "Alternatief": "Alternativa", "Classic rock": "Rock clásico", "Nederlandstalig": "Música en neerlandés", "Soul, funk en jazz": "Soul, funk y jazz", "Nieuws en economie": "Noticias y economía", "Regionaal, Overijssel": "Regional, Overijssel", "Regionaal, Twente": "Regional, Twente", "Regionaal, Brabant": "Regional, Brabant" }
   }

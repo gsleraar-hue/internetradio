@@ -7,6 +7,7 @@ Internet radio for Windows, styled as an old tuner: drag the dial under the need
 - 21 Dutch stations, ten of them with live video from the studio
 - Popular stations for more than 50 countries: pick a country above the list
 - Search stations worldwide by name, country and genre
+- Cover art (iTunes) and facts about the song or artist (Wikipedia) (light bulb icon to switch off)
 - Even volume: a switch that evens out loud ads and quiet passages
 - Current song, list of songs you heard, favourites, sleep timer
 - Keeps playing near the clock when you close the window
@@ -22,6 +23,7 @@ Internetradio voor Windows, vormgegeven als een oude radio. Installeren met het 
 | --- | --- |
 | `app/zenders.js` | Vaste zenders, volgorde op de schaal, en welke zenders beeld hebben (`BEELD`) |
 | `app/talen.js` | Alle teksten; een taal toevoegen is een blok kopiëren en vertalen |
+| `app/feiten.js` | Zoekt hoes (iTunes) en feitje (Wikipedia) bij een nummer |
 | `app/app.js`, `app/stijl.css`, `app/index.html` | De app |
 | `electron/` | Venster, icoon bij de klok, taakbalkknoppen, bijwerken |
 | `server.js` | Leest nummertitels uit de stream; ook lokale server voor de browserversie |

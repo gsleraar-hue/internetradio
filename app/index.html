@@ -19,6 +19,7 @@
         <h1 id="naam">Radio</h1>
         <p class="titel" id="titel"></p>
       </div>
+      <div class="feit" id="feit" hidden><p id="feittekst"></p><a id="feitbron" target="_blank" rel="noopener"></a></div>
       <button class="ster groot" id="ster" aria-pressed="false" hidden></button>
     </div>
 
@@ -58,6 +59,7 @@
     <button role="tab" data-tab="gehoord" data-t="gehoord"></button>
   </nav>
   <button id="update" class="update" hidden></button>
+  <button id="feitjes" class="feitjes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.200-1 2v.5h-5v-.5c0-.8-.4-1.500-1-2z"/></svg></button>
   <label class="taal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18"/></svg><span id="taalcode" aria-hidden="true"></span><select id="taal" data-label="kiesTaal"></select></label>
   </div>
 
@@ -72,6 +74,7 @@
 <script src="hls.min.js"></script>
 <script src="talen.js"></script>
 <script src="zenders.js"></script>
+<script src="feiten.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

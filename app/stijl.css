@@ -20,9 +20,17 @@ p, h1 { margin: 0; }
 .nu-tekst { flex: 1; min-width: 0; }
 #beeld .logo { width: 104px; height: 104px; border-radius: 14px; font-size: 48px; }
 #beeld .logo img { width: 84px; height: 84px; }
+#beeld { position: relative; }
+#beeld .hoes { display: block; width: 104px; height: 104px; border-radius: 14px; object-fit: cover; }
+#beeld.met-hoes .logo { position: absolute; right: -7px; bottom: -7px; width: 36px; height: 36px; border-radius: 9px; font-size: 18px; box-shadow: 0 2px 8px #0008; }
+#beeld.met-hoes .logo img { width: 29px; height: 29px; }
 .stand { color: var(--zacht); font-size: 15px; }
 .stand.aan { color: var(--licht); }
 h1 { font-size: 46px; line-height: 1.12; font-weight: 600; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feit { flex: 0 1 400px; min-width: 0; padding-left: 20px; border-left: 1px solid var(--lijn); font-size: 15px; line-height: 1.4; }
+.feit[hidden] { display: none; }
+.feit p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.feit a { display: block; margin-top: 3px; color: var(--licht); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titel { font-size: 19px; min-height: 1.4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Afstemglas */
@@ -96,6 +104,10 @@ input::placeholder { color: var(--zacht); }
 .tabs button:focus-visible { outline-offset: -2px; }
 .tabs button[aria-selected=true] { color: var(--inkt); border-color: var(--licht); }
 .update { height: 34px; padding: 0 14px; border-radius: 8px; background: var(--licht); color: var(--druk); font-size: 15px; white-space: nowrap; }
+.feitjes { width: 30px; height: 40px; display: grid; place-items: center; color: var(--zacht); }
+.feitjes:hover { color: var(--inkt); }
+.feitjes[aria-pressed=true] { color: var(--licht); }
+.feitjes svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .taal { position: relative; display: flex; align-items: center; gap: 7px; height: 40px; color: var(--zacht); font-size: 15px; }
 .taal:hover, .taal:focus-within { color: var(--inkt); }
 .taal:focus-within { outline: 2px solid var(--licht); outline-offset: 3px; border-radius: 4px; }
@@ -139,12 +151,22 @@ input::placeholder { color: var(--zacht); }
   .kijk { padding: 0 12px 0 10px; }
   .volume span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+@media (max-width: 760px) {
+  /* smal: feitje onder de zender, met vaste ruimte zodat de schaal niet verspringt */
+  .nu { position: relative; }
+  .feiten .toestel .nu { padding-bottom: 72px; }
+  .feit { position: absolute; left: var(--rand); right: var(--rand); bottom: 2px; height: 64px; padding: 0; border: 0; }
+  .feit p { -webkit-line-clamp: 2; }
+}
 @media (max-width: 760px) { .knoppen { gap: 10px; } .slaap { gap: 8px; min-width: 0; } #slaaptekst { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
 @media (max-width: 680px) {
   :root { --rand: 18px; --stap: 104px; }
   .toestel { padding-top: 18px; }
   .nu { gap: 14px; min-height: 84px; }
   #beeld .logo { width: 68px; height: 68px; font-size: 32px; }
+  #beeld .hoes { width: 68px; height: 68px; border-radius: 10px; }
+  #beeld.met-hoes .logo { width: 26px; height: 26px; right: -5px; bottom: -5px; border-radius: 7px; }
+  #beeld.met-hoes .logo img { width: 21px; height: 21px; }
   #beeld .logo img { width: 54px; height: 54px; }
   h1 { font-size: 28px; }
   .titel { font-size: 16px; }
@@ -180,6 +202,12 @@ input::placeholder { color: var(--zacht); }
   .kijkt:not(.mini) {
     .toestel { padding-top: 12px; }
     .nu { min-height: 64px; gap: 16px; }
+    .feit { flex-basis: 500px; font-size: 14px; line-height: 1.35; }
+    .feit p { -webkit-line-clamp: 2; }
+    .feit a { margin-top: 1px; font-size: 13px; }
+    #beeld .hoes { width: 64px; height: 64px; border-radius: 10px; }
+    #beeld.met-hoes .logo { width: 28px; height: 28px; border-radius: 7px; }
+    #beeld.met-hoes .logo img { width: 22px; height: 22px; }
     #beeld .logo { width: 64px; height: 64px; border-radius: 10px; }
     #beeld .logo img { width: 52px; height: 52px; }
     .stand { display: none; }
