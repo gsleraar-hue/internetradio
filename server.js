@@ -81,6 +81,14 @@ async function npoBeeld(site) {
   } catch { return null; }
 }
 
+// Top 2000: Radio 2 zet de positie voor de titel van elk gedraaid nummer ("#427: ..."). Geeft de laatste paar.
+async function npoTop() {
+  try {
+    const r = await fetch("https://www.nporadio2.nl/api/tracks", { signal: AbortSignal.timeout(8000) });
+    return (await r.json()).data.slice(0, 4).map((x) => { const m = /^#(\d{1,4}): (.+)$/.exec(x.title || ""); return m && { nr: +m[1], titel: m[2] }; }).filter(Boolean);
+  } catch { return []; }
+}
+
 if (require.main === module) {
   const toegestaan = new Set([`localhost:${POORT}`, `127.0.0.1:${POORT}`]);
   http.createServer((q, a) => {
@@ -100,6 +108,10 @@ if (require.main === module) {
       npoBeeld(u.searchParams.get("site")).then((url) => { a.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); a.end(JSON.stringify({ url })); });
       return;
     }
+    if (u.pathname === "/api/top2000") {
+      npoTop().then((l) => { a.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); a.end(JSON.stringify(l)); });
+      return;
+    }
     let pad; try { pad = decodeURIComponent(u.pathname); } catch { a.writeHead(400); return a.end(); }
     const f = path.join(MAP, pad === "/" ? "index.html" : pad);
     if (!f.startsWith(MAP + path.sep)) { a.writeHead(404); return a.end(); }
@@ -113,4 +125,4 @@ if (require.main === module) {
     throw e;
   }).listen(POORT, "127.0.0.1", () => console.log(`Radio draait op http://localhost:${POORT}`));
 }
-module.exports = { volgTitels, npoBeeld };
+module.exports = { volgTitels, npoBeeld, npoTop };

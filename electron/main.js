@@ -1,7 +1,7 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, nativeImage, net, protocol, screen, shell } = require("electron");
 const fs = require("fs"), path = require("path"), { pathToFileURL } = require("url");
 const { autoUpdater } = require("electron-updater");
-const { volgTitels, npoBeeld } = require("../server.js");
+const { volgTitels, npoBeeld, npoTop } = require("../server.js");
 const { zoek, Chromecast, AirPlay } = require("./uitzenden.js");
 
 const APP = path.join(__dirname, "..", "app"), START = "radio://app/index.html", MAC = process.platform === "darwin";
@@ -152,6 +152,7 @@ else {
     });
     ipcMain.on("uitvolume", (e, v) => { if (uit) uit.volume(Math.max(0, Math.min(100, Math.round(+v) || 0))); });
     ipcMain.on("geluid", (e, b) => { if (uit && uit.geluid) uit.geluid(Buffer.from(b)); });
+    ipcMain.handle("top2000", npoTop);
     ipcMain.handle("npobeeld", (e, site) => npoBeeld(String(site)));
     ipcMain.on("stand", (e, s) => { nu = { speelt: !!s.speelt, zender: String(s.zender || ""), titel: String(s.titel || "") }; if (uit && uit.titel) uit.titel(nu.titel || nu.zender, nu.titel ? nu.zender : ""); for (const k in tekst) if (s.tekst && s.tekst[k]) tekst[k] = String(s.tekst[k]); tekenVak(); tekenKnoppen(); });
     vak = new Tray(MAC ? beeld("vak").resize({ height: 18 }) : beeld("vak")); vak.on("click", toon); tekenVak();

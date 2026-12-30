@@ -116,7 +116,7 @@ input::placeholder { color: var(--zacht); }
 .kijkt:not(.mini) :is(.balk, .zoek, .landform, #lijst) { display: none; }
 .schermknoppen { position: absolute; right: 16px; bottom: 16px; display: flex; gap: 8px; opacity: 0; transition: opacity .2s; }
 .scherm:hover .schermknoppen, .schermknoppen:focus-within { opacity: 1; }
-.schermknoppen button { height: 40px; padding: 0 14px; border-radius: 8px; background: #0a2421e6; }
+.schermknoppen button { height: 40px; padding: 0 14px; border-radius: 8px; background: color-mix(in srgb, var(--diep) 90%, transparent); }
 .schermknoppen button:hover { background: var(--vlak); }
 @media (hover: none) { .schermknoppen { opacity: 1; } }
 
@@ -142,7 +142,7 @@ input::placeholder { color: var(--zacht); }
 .zoek { display: grid; grid-template-columns: minmax(0, 1fr) 200px 180px; gap: 10px; margin: 10px var(--rand); }
 .zoek > * { width: 100%; min-width: 0; }
 #lijst { padding: 0 var(--rand) 48px; }
-.rij { display: flex; align-items: center; border-bottom: 1px solid #1b3f39; }
+.rij { display: flex; align-items: center; border-bottom: 1px solid color-mix(in srgb, var(--lijn) 60%, var(--diep)); }
 .kies { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 10px 0; text-align: left; }
 .kies:hover .r-naam { color: var(--licht); }
 .logo { flex: 0 0 48px; width: 48px; height: 48px; border-radius: 9px; background: var(--vlak); display: grid; place-items: center; font-size: 21px; color: var(--licht); overflow: hidden; }
@@ -247,3 +247,26 @@ input::placeholder { color: var(--zacht); }
   }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Top 2000 Café: donker hout, rood licht, een slinger met lampjes en een scorebord met de positie */
+.top2000 { --kast: #35190f; --diep: #1f0e09; --vlak: #4a2417; --lijn: #6b3a26; --zacht: #dcbca7; --licht: #ffcf6b; --naald: #e3000f; }
+.top2000 .toestel { position: relative; padding-top: 46px; background:
+  radial-gradient(ellipse 55% 90% at 0 0, #c4161c70, transparent), radial-gradient(ellipse 50% 90% at 100% 0, #c4161c60, transparent),
+  repeating-linear-gradient(90deg, #0000 0 3px, #0000000f 3px 5px, #0000 5px 11px, #ffb27808 11px 12px),
+  repeating-linear-gradient(90deg, #00000066 0 2px, #ffb27814 2px 3px, #0000 3px 118px), var(--kast); }
+.top2000 .toestel::before, .top2000 .toestel::after { content: ""; position: absolute; inset: 0 0 auto; height: 40px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%2240%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22%3E%3Cstop stop-color=%22%23ffd36b%22 stop-opacity=%22.75%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9d2e%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d=%22M0 3Q100 30 200 3%22 fill=%22none%22 stroke=%22%23120805%22 stroke-width=%222%22/%3E%3Ccircle cx=%2220%22 cy=%2216.9%22 r=%2213%22 fill=%22url(%23g)%22/%3E%3Cpath d=%22M18 7.4h4v4h-4z%22 fill=%22%23120805%22/%3E%3Ccircle cx=%2220%22 cy=%2215.9%22 r=%224.500%22 fill=%22%23fff0c0%22/%3E%3Ccircle cx=%22100%22 cy=%2225.5%22 r=%2213%22 fill=%22url(%23g)%22/%3E%3Cpath d=%22M98 16.0h4v4h-4z%22 fill=%22%23120805%22/%3E%3Ccircle cx=%22100%22 cy=%2224.5%22 r=%224.500%22 fill=%22%23fff0c0%22/%3E%3Ccircle cx=%22180%22 cy=%2216.9%22 r=%2213%22 fill=%22url(%23g)%22/%3E%3Cpath d=%22M178 7.4h4v4h-4z%22 fill=%22%23120805%22/%3E%3Ccircle cx=%22180%22 cy=%2215.9%22 r=%224.500%22 fill=%22%23fff0c0%22/%3E%3C/svg%3E") 50% 0 repeat-x; }
+.top2000 .toestel::after { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%2240%22%3E%3Cdefs%3E%3CradialGradient id=%22g%22%3E%3Cstop stop-color=%22%23ffd36b%22 stop-opacity=%22.75%22/%3E%3Cstop offset=%221%22 stop-color=%22%23ff9d2e%22 stop-opacity=%220%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx=%2260%22 cy=%2223.3%22 r=%2213%22 fill=%22url(%23g)%22/%3E%3Cpath d=%22M58 13.8h4v4h-4z%22 fill=%22%23120805%22/%3E%3Ccircle cx=%2260%22 cy=%2222.3%22 r=%224.500%22 fill=%22%23fff0c0%22/%3E%3Ccircle cx=%22140%22 cy=%2223.3%22 r=%2213%22 fill=%22url(%23g)%22/%3E%3Cpath d=%22M138 13.8h4v4h-4z%22 fill=%22%23120805%22/%3E%3Ccircle cx=%22140%22 cy=%2222.3%22 r=%224.500%22 fill=%22%23fff0c0%22/%3E%3C/svg%3E"); animation: lampjes 3.6s ease-in-out infinite alternate; }
+@keyframes lampjes { 40% { opacity: 1; } to { opacity: .45; } }
+.top2000 .schaal { background: #a5836a; }
+.top2000 .schaal::before { background: radial-gradient(ellipse 62% 150% at 50% 55%, #fff3cb 0, #ffd27a 42%, #ee8450 100%); box-shadow: inset 0 7px 12px -7px #5a140a99, 0 0 80px -4px #e8301c90; }
+.top2000 .titel { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.25; }
+.teller { flex: none; padding: 7px 10px 10px; text-align: center; background: #140a07; border: 3px solid #7a4a2c; border-radius: 9px; box-shadow: 0 3px 12px #0007; }
+.teller b { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; line-height: 1.2; }
+.teller div { display: flex; gap: 3px; font-size: 38px; line-height: 1.2; font-weight: 600; color: var(--licht); }
+.teller div > span { width: .76em; height: 1.2em; overflow: hidden; border-radius: 5px; background: linear-gradient(#1c100b, #38211a 45%, #2d1812 55%, #1c100b); }
+.teller div > span > span { display: block; transform: translateY(calc(var(--n, 0) * -1.2em)); transition: transform 1.4s cubic-bezier(.3, .1, .2, 1); }
+.teller i { display: block; height: 1.2em; font-style: normal; }
+.teller.een { border-color: var(--licht); box-shadow: 0 0 26px #ffcf6b99; }
+@media (min-width: 681px) { .top2000 .kijkt:not(.mini) { .toestel { padding-top: 38px; } .teller { padding: 4px 8px 6px; border-width: 2px; } .teller b { margin-bottom: 2px; font-size: 12px; } .teller div { font-size: 28px; } } }
+@media (max-width: 680px) { .top2000 .toestel { padding-top: 42px; } .teller { padding: 4px 5px 6px; border-width: 2px; } .teller b { margin-bottom: 2px; font-size: 12px; } .teller div { gap: 2px; font-size: 22px; } .teller div > span { border-radius: 3px; } }
+@media (prefers-reduced-motion: reduce) { .teller div > span > span { transition: none; } .top2000 .toestel::after { animation: none; } }

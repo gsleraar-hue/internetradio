@@ -385,7 +385,7 @@
     if (nummer.toLowerCase().startsWith(z.naam.toLowerCase() + " - ")) nummer = nummer.slice(z.naam.length + 3);
     if (nummer.toLowerCase() === z.naam.toLowerCase() || !/\p{L}{2}/u.test(nummer) || /^(commercial|ad|reclame)s?[-_ ]?(in|uit|out|break)?$/i.test(nummer)) nummer = "";
     $("titel").textContent = $("titel").title = nummer; pasNaam(); toonFeit(nummer);
-    zetMedia(nummer);
+    zetMedia(nummer); zoekTop(nummer);
     if (!nummer || (gehoord[0] && gehoord[0].t === nummer && gehoord[0].z === z.naam)) return;
     gehoord.unshift({ t: nummer, z: z.naam, om: Date.now() });
     gehoord = gehoord.slice(0, 200); bewaar("gehoord", gehoord);
@@ -414,7 +414,38 @@
   if (window.radioApp) window.radioApp.opBediening((w) => (w === "wissel" ? wissel() : stap(w === "vorige" ? -1 : 1)));
 
   /* ---------- Speler tekenen ---------- */
-  function tekenKnop() { document.body.classList.toggle("aan", wilSpelen); $("speel").classList.toggle("aan", wilSpelen); $("speel").setAttribute("aria-label", t(wilSpelen ? "stoppen" : "afspelen")); }
+  /* ---------- Top 2000 ----------
+     Wie van 25 tot en met 31 december naar NPO Radio 2 luistert, krijgt een rood jasje en een telwerk met de positie van het nummer. */
+  const topDag = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", month: "2-digit", day: "2-digit" });
+  const topAan = () => wilSpelen && !!zender && (zender.id === "npo2" || /^npo radio ?2$/i.test(zender.naam)) && /^12-(2[5-9]|3[01])$/.test(topDag.format(new Date()));
+  let topNr = 0, topKlok = 0;
+  function tekenTop() {
+    const aan = topAan(), was = document.documentElement.classList.toggle("top2000", aan) && !$("teller").hidden;
+    $("teller").hidden = !aan;
+    if (!aan) { topNr = 0; clearTimeout(topKlok); return; }
+    const wielen = $("teller").lastChild;
+    if (!wielen.firstChild) wielen.append(...Array.from({ length: 4 }, () => { const w = el("span"), rol = el("span"); rol.append(...["", ..."0123456789"].map((c) => el("i", "", c))); w.append(rol); return w; }));
+    // Zonder nummer (nieuws, praatje) staat er gewoon TOP 2000.
+    $("teller").firstChild.textContent = topNr ? "Top 2000" : "Top";
+    $("teller").setAttribute("aria-label", topNr ? "Top 2000: " + topNr : "Top 2000");
+    $("teller").classList.toggle("een", topNr === 1);
+    [...String(topNr || 2000).padStart(4, " ")].forEach((c, i) => { wielen.children[i].firstChild.style.setProperty("--n", c === " " ? 0 : +c + 1); });
+    if (!was) { pasNaam(); zoekTop($("titel").textContent); }
+  }
+  async function zoekTop(nummer, keer = 0) {
+    clearTimeout(topKlok); if (!topAan()) return;
+    if (!nummer) { topNr = 0; return tekenTop(); }
+    const plat = (s) => s.toLowerCase().normalize("NFD").replace(/\([^)]*\)/g, "").replace(/[^a-z0-9]/g, "");
+    let lijst = []; try { lijst = window.radioApp ? await window.radioApp.top2000() : await (await fetch("/api/top2000")).json(); } catch { /* geen internet: straks nog eens */ }
+    if ($("titel").textContent !== nummer || !topAan()) return;
+    const x = lijst.find((x) => plat(x.titel) && plat(nummer).includes(plat(x.titel)));
+    topNr = x ? x.nr : 0;
+    if (!x && keer < 5) topKlok = setTimeout(zoekTop, 15000, nummer, keer + 1);   // de site loopt soms iets achter
+    tekenTop();
+  }
+  setInterval(tekenTop, 20000);   // om middernacht gaat het jasje weer uit
+
+  function tekenKnop() { tekenTop(); document.body.classList.toggle("aan", wilSpelen); $("speel").classList.toggle("aan", wilSpelen); $("speel").setAttribute("aria-label", t(wilSpelen ? "stoppen" : "afspelen")); }
   function tekenSpeler() {
     if (!zender) return;
     tekenBeeld();
