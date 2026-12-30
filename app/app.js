@@ -747,7 +747,9 @@
     b.onkeydown = (e) => { const n = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (n) { e.stopPropagation(); const v = tabs[(i + n + tabs.length) % tabs.length]; tab = v.dataset.tab; tekenLijst(); v.focus(); } };
   });
   document.addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, select")) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    // In een invoerveld typ je gewoon. Op de volumeschuif zijn alleen de pijltjes voor de schuif zelf; M en spatie werken daar ook.
+    if (e.target.closest("input, select") && (e.target.id !== "volume" || e.key.startsWith("Arrow"))) return;
     if (e.key === " " && !e.target.closest("button, a")) { e.preventDefault(); wissel(); }
     else if (e.key === "m" || e.key === "M") demp();
     else if (e.key === "ArrowRight") { e.preventDefault(); stap(1); }
