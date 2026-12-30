@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld("radioApp", {
   stopTitels: () => { op = null; ipcRenderer.send("titels", ++nr, null); },
   npoBeeld: (site) => ipcRenderer.invoke("npobeeld", site),
   top2000: () => ipcRenderer.invoke("top2000"),
+  film: (nu) => ipcRenderer.invoke("film", nu),
   zoekApparaten: () => ipcRenderer.invoke("zoekapparaten"),
   verbind: (id) => ipcRenderer.invoke("verbind", id),
   verbreek: () => ipcRenderer.send("verbreek"),

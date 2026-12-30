@@ -14,6 +14,8 @@ Features:
 - Search stations worldwide by name, country and genre
 - Cover art (iTunes), a photo of the artist and facts about the song or artist (Wikipedia) (light bulb icon to switch off)
 - Play on another device: Chromecast and AirPlay 2 speakers (cast icon)
+- Choose sound quality (high or data saver) and picture quality
+- Dresses up for the NPO Radio 2 Top 2000 and the NPO Klassiek Film Music Top 400, with the chart position
 - Even volume: a switch that evens out loud ads and quiet passages
 - Mute button (or press M), song facts that scroll by themselves
 - Current song, list of songs you heard, favourites, sleep timer

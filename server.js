@@ -89,6 +89,23 @@ async function npoTop() {
   } catch { return []; }
 }
 
+// Filmmuziek Top 400 van NPO Klassiek: de lijst met uitzendtijden, alleen in de dagen rond de uitzending. Nieuwe jaren komen er vanzelf bij.
+let filmOud = null;
+async function npoFilm(nu) {
+  if (filmOud && Math.abs(filmOud.nu - nu) < 1500000) return filmOud.lijst;
+  const site = "https://www.npoklassiek.nl", haal = (u) => fetch(u, { signal: AbortSignal.timeout(12000) });
+  try {
+    const html = await (await haal(site + "/thema/filmmuziek-top-400-lijst")).text();
+    const edities = [], loop = (o) => { if (!o || typeof o !== "object") return; if (/^film/.test(o.slug) && o.chartDate) edities.push(o); Object.values(o).forEach(loop); };
+    loop(JSON.parse((html.match(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/) || [])[1] || "{}"));
+    const e = edities.find((x) => Math.abs(Date.parse(x.chartDate.replace(" ", "T")) - nu) < 10 * 864e5);
+    let lijst = [];
+    if (e) lijst = (await (await haal(site + "/api/charts/" + encodeURIComponent(e.slug))).json()).positions.map((p) => ({ nr: p.position.current, om: Date.parse(p.broadcastTime), wie: p.track.artist || "", titel: p.track.title || "" }));
+    filmOud = { nu, lijst };
+    return lijst;
+  } catch { return null; }
+}
+
 if (require.main === module) {
   const toegestaan = new Set([`localhost:${POORT}`, `127.0.0.1:${POORT}`]);
   http.createServer((q, a) => {
@@ -112,6 +129,10 @@ if (require.main === module) {
       npoTop().then((l) => { a.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); a.end(JSON.stringify(l)); });
       return;
     }
+    if (u.pathname === "/api/film") {
+      npoFilm(+u.searchParams.get("nu") || Date.now()).then((l) => { a.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }); a.end(JSON.stringify(l)); });
+      return;
+    }
     let pad; try { pad = decodeURIComponent(u.pathname); } catch { a.writeHead(400); return a.end(); }
     const f = path.join(MAP, pad === "/" ? "index.html" : pad);
     if (!f.startsWith(MAP + path.sep)) { a.writeHead(404); return a.end(); }
@@ -125,4 +146,4 @@ if (require.main === module) {
     throw e;
   }).listen(POORT, "127.0.0.1", () => console.log(`Radio draait op http://localhost:${POORT}`));
 }
-module.exports = { volgTitels, npoBeeld, npoTop };
+module.exports = { volgTitels, npoBeeld, npoTop, npoFilm };

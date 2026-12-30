@@ -46,12 +46,12 @@
     sluitBeeld(); klaarVoorKlank();
     if (elders?.soort === "cast") {   // het apparaat haalt de zender zelf op
       leegmaken(); clearTimeout(wacht); if (klank) klank.ctx.suspend();
-      window.radioApp.zend({ url: zender.url, naam: zender.naam, logo: zender.logo });
+      window.radioApp.zend({ url: adres(zender), naam: zender.naam, logo: zender.logo });
       tekenBeeld(); volgTitels(); tekenKnop(); return;
     }
     if (kijkt && zender.beeld && !elders) startBeeld();
-    else if (zender.hls) { leegmaken(); speelHls(zender.url, opnieuw); }
-    else { audio.src = zender.url; gaSpelen(); }
+    else if (zender.hls) { leegmaken(); speelHls(adres(zender), opnieuw); }
+    else { audio.src = adres(zender); gaSpelen(); }
     tekenBeeld();
     bewaak();
     volgTitels();
@@ -68,7 +68,7 @@
   /* ---------- Gelijk volume ----------
      Meet hoe hard het klinkt en stuurt langzaam bij naar één niveau: omlaag bij een harde reclame, rustig omhoog bij zacht geluid.
      Alleen in het Windows-programma: een browser geeft het geluid van de meeste zenders niet vrij om te bewerken. */
-  const DOEL = -18, MIN = -15, MAX = 9;   // dB
+  const DOEL = -18, LAAGST = -15, MAX = 9;   // dB
   let gelijk = !!window.radioApp && lees("gelijk", false), klank = null;
   function maakKlank() {
     const ctx = new AudioContext({ sampleRate: 44100 }), bron = ctx.createMediaElementSource(audio);
@@ -92,7 +92,7 @@
       k.n += dt;
       const glijd = (oud, tijd) => oud + (p - oud) * (1 - Math.exp(-dt / Math.min(tijd, Math.max(k.n, dt))));
       k.kort = glijd(k.kort, 1); k.lang = glijd(k.lang, 8);
-      const wens = (x) => Math.min(MAX, Math.max(MIN, DOEL - 10 * Math.log10(x)));
+      const wens = (x) => Math.min(MAX, Math.max(LAAGST, DOEL - 10 * Math.log10(x)));
       if (k.n < 3) { if (k.n < 0.3) return; k.db = wens(k.lang); }   // zender net aan: meteen op niveau
       else {
         // Muziek gaat zelf ook op en neer: alleen ingrijpen bij een groot verschil dat aanhoudt (reclame) of een blijvend ander niveau.
@@ -134,11 +134,11 @@
      Alleen in het programma. Chromecast haalt de zender zelf op; bij AirPlay gaat het geluid van hier door. */
   let inHuis = [], zoekt = false, opnemer = null;
   $("uitzend").hidden = !window.radioApp;
+  function keuze(naam, extra, aan, klik) { const b = el("button", aan ? "op" : ""); b.append(el("span", "", naam), el("small", "", extra)); b.setAttribute("aria-pressed", aan); b.onclick = klik; return b; }
   function tekenApparaten() {
     $("uitzend").setAttribute("aria-pressed", !!elders);
-    const rij = (naam, extra, aan, klik) => { const b = el("button", aan ? "op" : ""); b.append(el("span", "", naam), el("small", "", extra)); b.setAttribute("aria-pressed", aan); b.onclick = klik; return b; };
-    $("apparaten").replaceChildren(el("strong", "", t("speelAfOp")), rij(t("dezeComputer"), "", !elders, () => naarApparaat(null)),
-      ...inHuis.map((a) => rij(a.naam, a.soort === "cast" ? "Chromecast" : "AirPlay", elders?.id === a.id, () => naarApparaat(a))),
+    $("apparaten").replaceChildren(el("strong", "", t("speelAfOp")), keuze(t("dezeComputer"), "", !elders, () => naarApparaat(null)),
+      ...inHuis.map((a) => keuze(a.naam, a.soort === "cast" ? "Chromecast" : "AirPlay", elders?.id === a.id, () => naarApparaat(a))),
       ...(zoekt ? [el("p", "", t("zoekApparaten"))] : inHuis.length ? [] : [el("p", "", t("geenApparaten"))]));
   }
   $("apparaten").addEventListener("toggle", async (e) => {
@@ -184,6 +184,40 @@
     else if (waarde === "pauze") stop();
   });
 
+  /* ---------- Kwaliteit ----------
+     Tijdens het luisteren: hoog of zuinig geluid. Tijdens het kijken: de beeldformaten die deze zender echt uitzendt. */
+  let zuinig = lees("zuinig", false), hoogte = lees("hoogte", 0);   // hoogte 0 = automatisch
+  const adres = (z) => (zuinig && z.laag && poging < 2 ? z.laag : z.url);   // lukt de zuinige stream niet, dan de gewone
+  const hoogtes = () => [...new Set((hls?.levels || []).map((l) => l.height).filter(Boolean))].sort((a, b) => b - a);
+  function kiesNiveau(begin) {
+    if (!hls) return;
+    hls.capLevelToPlayerSize = !hoogte;
+    const alle = hoogtes(); if (!alle.length) return;
+    const h = alle.find((x) => x <= hoogte) || alle.at(-1);   // deze zender heeft dat formaat niet: het eerste dat kleiner is
+    const niveau = hoogte ? hls.levels.findLastIndex((l) => l.height === h) : -1;
+    if (begin && niveau >= 0) hls.currentLevel = niveau; else if (!begin) hls.nextLevel = niveau;
+  }
+  function tekenKwaliteit() {
+    const pop = $("kwaliteiten"), beeld = document.body.classList.contains("kijkt"), rijen = [];
+    if (beeld) {
+      const alle = hoogtes(), nu = audio.videoHeight, gekozen = hoogte && (alle.find((x) => x <= hoogte) || alle.at(-1));
+      const kies = (h) => () => { hoogte = h; bewaar("hoogte", h); kiesNiveau(); tekenKwaliteit(); };
+      if (alle.length > 1) rijen.push(keuze(t("automatisch"), !hoogte && nu ? t("nuKw", { n: nu + "p" }) : "", !hoogte, kies(0)), ...alle.map((h) => keuze(h + "p", "", gekozen === h, kies(h))));
+      else rijen.push(el("p", "", t("eenKwaliteit") + (nu || alle[0] ? ": " + (nu || alle[0]) + "p" : "")));
+    } else {
+      const k = (n) => (n ? n + " kbps" : ""), kies = (z) => () => {
+        if (zuinig === z) return;
+        zuinig = z; bewaar("zuinig", z); tekenKwaliteit();
+        if (wilSpelen && zender.laag) { poging = 0; start(); }
+      };
+      rijen.push(keuze(t("hoog"), k(zender?.kbps), !zuinig, kies(false)), keuze(t("zuinig"), k(zender?.kbpsLaag), zuinig, kies(true)));
+      if (zender && !zender.laag) rijen.push(el("p", "", t("eenKwaliteit")));
+    }
+    pop.replaceChildren(el("strong", "", t(beeld ? "beeldkwaliteit" : "geluidskwaliteit")), ...rijen);
+  }
+  $("kwaliteiten").addEventListener("beforetoggle", (e) => { if (e.newState === "open") tekenKwaliteit(); });
+  audio.addEventListener("resize", () => { if ($("kwaliteiten").matches(":popover-open")) tekenKwaliteit(); });
+
   /* ---------- Beeld uit de studio ---------- */
   function sluitBeeld() { beurt++; if (hls) { hls.destroy(); hls = null; } }
   function leegmaken() { audio.removeAttribute("src"); audio.load(); }
@@ -200,14 +234,14 @@
     speelHls(url, () => (poging < 1 ? opnieuw() : zonderBeeld()));
   }
   function speelHls(url, bijFout) {
-    const h = hls = new Hls({ capLevelToPlayerSize: true, backBufferLength: 30 });
+    const h = hls = new Hls({ capLevelToPlayerSize: !hoogte, backBufferLength: 30 });
     let hersteld = false;
     h.on(Hls.Events.ERROR, (e, d) => {
       if (!d.fatal || h !== hls) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && !hersteld) { hersteld = true; h.recoverMediaError(); }
       else bijFout();
     });
-    h.on(Hls.Events.MANIFEST_PARSED, () => { if (h === hls) gaSpelen(); });
+    h.on(Hls.Events.MANIFEST_PARSED, () => { if (h === hls) { kiesNiveau(true); gaSpelen(); } });
     h.loadSource(url); h.attachMedia(audio);
   }
   function zonderBeeld() {
@@ -266,10 +300,10 @@
     const van = zender;
     if (window.radioApp) {   // in het Windows-programma
       const deze = titels = { close: window.radioApp.stopTitels };
-      window.radioApp.volgTitels(van.url, (ruw) => { if (titels === deze) toonTitel(ruw, van); });
+      window.radioApp.volgTitels(adres(van), (ruw) => { if (titels === deze) toonTitel(ruw, van); });
       return;
     }
-    const es = titels = new EventSource("/api/nu?url=" + encodeURIComponent(van.url));
+    const es = titels = new EventSource("/api/nu?url=" + encodeURIComponent(adres(van)));
     es.onmessage = (e) => { if (titels === es) toonTitel(JSON.parse(e.data).titel, van); };
     es.addEventListener("einde", () => es.close());
   }
@@ -414,36 +448,62 @@
   if (window.radioApp) window.radioApp.opBediening((w) => (w === "wissel" ? wissel() : stap(w === "vorige" ? -1 : 1)));
 
   /* ---------- Speler tekenen ---------- */
-  /* ---------- Top 2000 ----------
-     Wie van 25 tot en met 31 december naar NPO Radio 2 luistert, krijgt een rood jasje en een telwerk met de positie van het nummer. */
-  const topDag = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", month: "2-digit", day: "2-digit" });
-  const topAan = () => wilSpelen && !!zender && (zender.id === "npo2" || /^npo radio ?2$/i.test(zender.naam)) && /^12-(2[5-9]|3[01])$/.test(topDag.format(new Date()));
-  let topNr = 0, topKlok = 0;
+  /* ---------- Toplijsten ----------
+     Tijdens een grote toplijst krijgt de radio een jasje en een telwerk met de positie van het nummer.
+     NPO Radio 2: Top 2000, van 25 tot en met 31 december. NPO Klassiek: Filmmuziek Top 400, zolang die volgens de lijst zelf bezig is. */
+  const topDag = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Amsterdam", month: "2-digit", day: "2-digit" }), MIN = 60000;
+  const isZender = (id, naam) => wilSpelen && !!zender && (zender.id === id || naam.test(zender.naam));
+  const opKlassiek = () => isZender("npoklassiek", /^npo (klassiek|radio ?4)$/i);
+  let film = [], filmOm = 0;
+  function welkJas() {
+    if (isZender("npo2", /^npo radio ?2$/i) && /^12-(2[5-9]|3[01])$/.test(topDag.format(new Date()))) return "top2000";
+    if (opKlassiek() && film.some((x) => x.om > Date.now() - 15 * MIN && x.om < Date.now() + 6 * MIN)) return "film";
+    return "";
+  }
+  async function haalFilm() {
+    if (!opKlassiek() || Math.abs(Date.now() - filmOm) < 30 * MIN) return;
+    const nu = filmOm = Date.now();
+    let l = null; try { l = window.radioApp ? await window.radioApp.film(nu) : await (await fetch("/api/film?nu=" + nu)).json(); } catch { /* geen internet */ }
+    if (l) { film = l; tekenTop(); } else filmOm = nu - 28 * MIN;   // over twee minuten nog eens
+  }
+  let jas = "", topNr = 0, topKlok = 0;
   function tekenTop() {
-    const aan = topAan(), was = document.documentElement.classList.toggle("top2000", aan) && !$("teller").hidden;
-    $("teller").hidden = !aan;
-    if (!aan) { topNr = 0; clearTimeout(topKlok); return; }
-    const wielen = $("teller").lastChild;
+    haalFilm();
+    const was = jas; jas = welkJas();
+    for (const k of ["top2000", "film"]) document.documentElement.classList.toggle(k, jas === k);
+    $("teller").hidden = !jas;
+    if (jas !== was) { topNr = 0; clearTimeout(topKlok); if (was) pasNaam(); }
+    if (!jas) return;
+    const vol = jas === "film" ? Math.max(...film.map((x) => x.nr)) : 2000, wielen = $("teller").lastChild;
     if (!wielen.firstChild) wielen.append(...Array.from({ length: 4 }, () => { const w = el("span"), rol = el("span"); rol.append(...["", ..."0123456789"].map((c) => el("i", "", c))); w.append(rol); return w; }));
     // Zonder nummer (nieuws, praatje) staat er gewoon TOP 2000.
-    $("teller").firstChild.textContent = topNr ? "Top 2000" : "Top";
-    $("teller").setAttribute("aria-label", topNr ? "Top 2000: " + topNr : "Top 2000");
+    $("teller").firstChild.textContent = topNr ? "Top " + vol : "Top";
+    $("teller").setAttribute("aria-label", "Top " + vol + (topNr ? ": " + topNr : ""));
     $("teller").classList.toggle("een", topNr === 1);
-    [...String(topNr || 2000).padStart(4, " ")].forEach((c, i) => { wielen.children[i].firstChild.style.setProperty("--n", c === " " ? 0 : +c + 1); });
-    if (!was) { pasNaam(); zoekTop($("titel").textContent); }
+    [...String(topNr || vol).padStart(4, " ")].forEach((c, i) => { wielen.children[i].classList.toggle("blind", c === " "); wielen.children[i].firstChild.style.setProperty("--n", c === " " ? 0 : +c + 1); });
+    if (jas !== was) { pasNaam(); zoekTop($("titel").textContent); }
+  }
+  // Woorden zonder accenten, leestekens en haakjes, met spaties eromheen: zo vind je "Bean" niet in "Beanstalk".
+  const plat = (s) => " " + s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f']/g, "").replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  // De tijden in de filmlijst lopen minuten uit de pas: eerst op filmtitel, dan op componist, en van die de dichtstbijzijnde.
+  function filmPositie(nummer) {
+    const n = plat(nummer), nu = Date.now(), af = (x) => Math.abs(x.om - nu);
+    const kans = film.filter((x) => af(x) < 30 * MIN).sort((a, b) => af(a) - af(b));
+    const raak = (w) => w.length > 4 && n.includes(w);
+    return (kans.find((x) => raak(plat(x.titel))) || kans.find((x) => x.wie.split(/ & |, | en /).some((w) => raak(" " + plat(w).trim().split(" ").at(-1) + " "))))?.nr || 0;
   }
   async function zoekTop(nummer, keer = 0) {
-    clearTimeout(topKlok); if (!topAan()) return;
+    clearTimeout(topKlok); if (!jas) return;
     if (!nummer) { topNr = 0; return tekenTop(); }
-    const plat = (s) => s.toLowerCase().normalize("NFD").replace(/\([^)]*\)/g, "").replace(/[^a-z0-9]/g, "");
+    if (jas === "film") { topNr = filmPositie(nummer); return tekenTop(); }
     let lijst = []; try { lijst = window.radioApp ? await window.radioApp.top2000() : await (await fetch("/api/top2000")).json(); } catch { /* geen internet: straks nog eens */ }
-    if ($("titel").textContent !== nummer || !topAan()) return;
-    const x = lijst.find((x) => plat(x.titel) && plat(nummer).includes(plat(x.titel)));
+    if ($("titel").textContent !== nummer || jas !== "top2000") return;
+    const x = lijst.find((x) => plat(x.titel).trim() && plat(nummer).includes(plat(x.titel)));
     topNr = x ? x.nr : 0;
     if (!x && keer < 5) topKlok = setTimeout(zoekTop, 15000, nummer, keer + 1);   // de site loopt soms iets achter
     tekenTop();
   }
-  setInterval(tekenTop, 20000);   // om middernacht gaat het jasje weer uit
+  setInterval(tekenTop, 20000);   // na afloop gaat het jasje vanzelf weer uit
 
   function tekenKnop() { tekenTop(); document.body.classList.toggle("aan", wilSpelen); $("speel").classList.toggle("aan", wilSpelen); $("speel").setAttribute("aria-label", t(wilSpelen ? "stoppen" : "afspelen")); }
   function tekenSpeler() {
@@ -614,7 +674,7 @@
   const speelbaar = (s) => /^https?:/.test(s.url_resolved) && !/FLV/i.test(s.codec);
   function naarZender(s) {
     const tags = s.tags.split(",").map((w) => w.trim()).filter(Boolean).slice(0, 2).join(", ");
-    return { id: s.stationuuid, naam: s.name.replace(/\s+/g, " ").trim() || t("naamloos"), tags, url: s.url_resolved, hls: !!s.hls, logo: /^https?:/.test(s.favicon) ? s.favicon : "", land: s.countrycode };
+    return { id: s.stationuuid, naam: s.name.replace(/\s+/g, " ").trim() || t("naamloos"), tags, url: s.url_resolved, kbps: s.bitrate || 0, hls: !!s.hls, logo: /^https?:/.test(s.favicon) ? s.favicon : "", land: s.countrycode };
   }
   function gidsWeg(nogmaals) {
     leeg("gidsWeg");
@@ -702,6 +762,7 @@
     $("gelijk").title = t("gelijkUitleg"); $("gelijk").setAttribute("aria-label", t("gelijk"));
     tekenDemp();
     $("uitzend").title = t("uitzendUitleg"); $("uitzend").setAttribute("aria-label", t("uitzend"));
+    $("kwaliteit").title = t("geluidskwaliteit"); $("kwaliteit").setAttribute("aria-label", t("geluidskwaliteit"));
     $("feitjes").title = t("feitjesUitleg"); $("feitjes").setAttribute("aria-label", t("feitjes"));
     if (feitVan) toonFeit(feitVan, true);
     document.querySelectorAll("[data-hint]").forEach((e) => { e.placeholder = t(e.dataset.hint); });

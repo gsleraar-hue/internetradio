@@ -91,6 +91,8 @@ h1 { font-size: 46px; line-height: 1.12; font-weight: 600; letter-spacing: -.01e
 .gelijk:has(+ .uitzend:not([hidden])) { margin-right: 0; }
 .uitzend { margin-left: -26px; anchor-name: --uitzend; }
 .apparaten { position-anchor: --uitzend; position-area: bottom span-left; position-try-fallbacks: bottom span-right, top span-left; margin: 8px 0; inset: auto; width: 300px; max-height: min(420px, 60vh); overflow-y: auto; padding: 8px; border: 1px solid var(--lijn); border-radius: 12px; background: var(--diep); color: var(--inkt); box-shadow: 0 12px 34px #0009; }
+#kwaliteit svg { stroke-width: 2; }
+.kwaliteiten { position-anchor: auto; width: 260px; }
 .apparaten::-webkit-scrollbar { width: 8px; }
 .apparaten::-webkit-scrollbar-thumb { background: var(--lijn); border-radius: 4px; }
 .apparaten strong { display: block; padding: 6px 10px 8px; font-weight: 400; font-size: 14px; color: var(--zacht); }
@@ -259,7 +261,7 @@ input::placeholder { color: var(--zacht); }
 @keyframes lampjes { 40% { opacity: 1; } to { opacity: .45; } }
 .top2000 .schaal { background: #a5836a; }
 .top2000 .schaal::before { background: radial-gradient(ellipse 62% 150% at 50% 55%, #fff3cb 0, #ffd27a 42%, #ee8450 100%); box-shadow: inset 0 7px 12px -7px #5a140a99, 0 0 80px -4px #e8301c90; }
-.top2000 .titel { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.25; }
+:is(.top2000, .film) .titel { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.25; }
 .teller { flex: none; padding: 7px 10px 10px; text-align: center; background: #140a07; border: 3px solid #7a4a2c; border-radius: 9px; box-shadow: 0 3px 12px #0007; }
 .teller b { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; line-height: 1.2; }
 .teller div { display: flex; gap: 3px; font-size: 38px; line-height: 1.2; font-weight: 600; color: var(--licht); }
@@ -270,3 +272,26 @@ input::placeholder { color: var(--zacht); }
 @media (min-width: 681px) { .top2000 .kijkt:not(.mini) { .toestel { padding-top: 38px; } .teller { padding: 4px 8px 6px; border-width: 2px; } .teller b { margin-bottom: 2px; font-size: 12px; } .teller div { font-size: 28px; } } }
 @media (max-width: 680px) { .top2000 .toestel { padding-top: 42px; } .teller { padding: 4px 5px 6px; border-width: 2px; } .teller b { margin-bottom: 2px; font-size: 12px; } .teller div { gap: 2px; font-size: 22px; } .teller div > span { border-radius: 3px; } }
 @media (prefers-reduced-motion: reduce) { .teller div > span > span { transition: none; } .top2000 .toestel::after { animation: none; } }
+
+/* Filmmuziek Top 400: donkere bioscoopzaal, lichtbundel, filmstrook en de aftelklok van een oude film */
+.film { --kast: #171a27; --diep: #0c0e17; --vlak: #272b3e; --lijn: #3d435c; --zacht: #b3b9cf; --licht: #f3cf7a; --naald: #d8323c; }
+.film .toestel { position: relative; padding-top: 40px; background:
+  conic-gradient(from 246deg at 100% -30px, #fff3cf38, #fff3cf12 14deg, transparent 27deg), radial-gradient(ellipse 45% 70% at 0 100%, #6d1a2c66, transparent), var(--kast); }
+.film .toestel::before { content: ""; position: absolute; inset: 0 0 auto; height: 22px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2228%22 height=%2222%22%3E%3Crect x=%228%22 y=%225%22 width=%2212%22 height=%2212%22 rx=%222.500%22 fill=%22%23d9d3c3%22 fill-opacity=%22.85%22/%3E%3C/svg%3E") 50% 0 repeat-x #07080d; }
+.film .schaal { background: #8d8f99; }
+.film .schaal::before { background: radial-gradient(ellipse 62% 150% at 50% 55%, #fff 0, #f4f1e6 45%, #c3c3cc 100%); box-shadow: inset 0 7px 12px -7px #1a1c2a99, 0 0 80px -4px #dfe4ff70; }
+.film .teller { --inktlijn: #1b1a18; position: relative; width: 124px; height: 92px; padding: 3px 0 0; overflow: hidden; border: 3px solid #07080d; border-radius: 8px; color: var(--inktlijn); background:
+  radial-gradient(circle at 50% 52px, transparent 30px, var(--inktlijn) 30.5px 32px, transparent 32.5px),
+  linear-gradient(#1b1a1866, #1b1a1866) 0 52px / 100% 1px no-repeat, #d9d3c3; }
+.film .teller::before { content: ""; position: absolute; inset: -40px; top: -28px; bottom: -46px; background: conic-gradient(#1b1a1838 var(--hoek), transparent 0); animation: aftellen 4s linear infinite; }
+@property --hoek { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes aftellen { to { --hoek: 360deg; } }
+.film .teller b { position: relative; margin: 0; font-size: 12px; line-height: 14px; }
+.film .teller div { position: absolute; inset: 52px 0 auto; translate: 0 -50%; justify-content: center; gap: 0; font-size: 28px; color: inherit; }
+.film .teller div > span { width: .58em; background: none; }
+.film .teller .blind { display: none; }
+.film .teller.een { border-color: var(--licht); background-color: #f3cf7a; }
+@media (min-width: 681px) { .film .kijkt:not(.mini) .toestel { padding-top: 32px; } }
+@media (max-width: 680px) { .film .toestel { padding-top: 34px; } .film .teller { width: 84px; height: 66px; padding-top: 1px; border-width: 2px; background: #d9d3c3; } .film .teller b { font-size: 11px; line-height: 13px; } .film .teller div { inset: 38px 0 auto; font-size: 27px; } }
+@media (prefers-reduced-motion: reduce) { .film .teller::before { animation: none; } }
+@media (max-width: 680px) { .schermknoppen { left: 8px; right: 8px; bottom: 8px; gap: 6px; flex-wrap: wrap; justify-content: flex-end; } .schermknoppen button { padding: 0 10px; font-size: 14px; white-space: nowrap; } }

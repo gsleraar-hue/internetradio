@@ -49,6 +49,7 @@
   <section class="scherm" aria-label="Video">
     <video id="audio" preload="none" playsinline></video>
     <div class="schermknoppen">
+      <button id="beeldkeuze" popovertarget="kwaliteiten" data-t="beeldkwaliteit"></button>
       <button id="mini" data-t="losVenster"></button>
       <button id="vol" data-t="volScherm"></button>
     </div>
@@ -62,6 +63,7 @@
     <button role="tab" data-tab="gehoord" data-t="gehoord"></button>
   </nav>
   <button id="update" class="update" hidden></button>
+  <button id="kwaliteit" class="feitjes" popovertarget="kwaliteiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19v-3M9.300 19v-7M14.700 19V8.500M20 19V4.500"/></svg></button>
   <button id="feitjes" class="feitjes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 1 1 7 0c-.6.5-1 1.200-1 2v.5h-5v-.5c0-.8-.4-1.500-1-2z"/></svg></button>
   <label class="taal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.5 5 12.5 0 18M12 3c-5 5.5-5 12.5 0 18"/></svg><span id="taalcode" aria-hidden="true"></span><select id="taal" data-label="kiesTaal"></select></label>
   </div>
@@ -74,6 +76,7 @@
   <label class="landform" id="landform"><span data-t="land"></span><select id="landkeuze"></select></label>
   <section id="lijst" role="tabpanel" aria-live="polite"></section>
 </main>
+<div id="kwaliteiten" class="apparaten kwaliteiten" popover></div>
 <script src="hls.min.js"></script>
 <script src="talen.js"></script>
 <script src="zenders.js"></script>
