@@ -445,6 +445,7 @@
     m.setActionHandler("previoustrack", () => stap(-1)); m.setActionHandler("nexttrack", () => stap(1));
   }
 
+  if (window.radioApp) window.radioApp.opStil(async () => { if (wilSpelen) stop(); if (klank) await klank.ctx.close(); await new Promise((r) => setTimeout(r, 300)); });
   if (window.radioApp) window.radioApp.opBediening((w) => (w === "wissel" ? wissel() : stap(w === "vorige" ? -1 : 1)));
 
   /* ---------- Speler tekenen ---------- */

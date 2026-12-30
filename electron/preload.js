@@ -17,5 +17,6 @@ contextBridge.exposeInMainWorld("radioApp", {
   stand: (s) => ipcRenderer.send("stand", s),
   opUpdate: (cb) => ipcRenderer.on("update", (e, versie) => cb(versie)),
   installeer: () => ipcRenderer.send("installeer"),
-  opBediening: (cb) => ipcRenderer.on("bediening", (e, wat) => cb(wat))
+  opBediening: (cb) => ipcRenderer.on("bediening", (e, wat) => cb(wat)),
+  opStil: (cb) => ipcRenderer.on("wordstil", async () => { try { await cb(); } finally { ipcRenderer.send("stil"); } })
 });

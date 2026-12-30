@@ -122,9 +122,17 @@ function zoekUpdates() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", toon);
+  // Eerst het geluid stoppen (hier en op een ander apparaat), dan pas weg: zo blijft er in Windows geen open geluidskanaal achter.
+  let stil = false;
   app.on("before-quit", (e) => {
     afsluiten = true; if (stopTitels) stopTitels();
-    if (uit) { e.preventDefault(); verbreek(); setTimeout(() => app.quit(), 400); }   // eerst het andere apparaat stoppen
+    if (stil || !venster || venster.webContents.isCrashed()) { if (uit) { e.preventDefault(); verbreek(); setTimeout(() => app.quit(), 400); } return; }
+    e.preventDefault();
+    if (stil === null) return;   // is al bezig met stoppen
+    stil = null;
+    const weg = () => { if (stil) return; stil = true; verbreek(); setTimeout(() => app.quit(), 400); };
+    ipcMain.once("stil", weg); setTimeout(weg, 2500);   // antwoordt het venster niet, dan toch sluiten
+    venster.webContents.send("wordstil");
   });
   app.on("activate", toon);
   app.on("window-all-closed", () => app.quit());
